@@ -624,12 +624,10 @@
 ///   package (e.g. `@local/mappa-mundi`), pass bytes read from your own
 ///   document so the path resolves against your file, not the package:
 ///   `read("map.svg", encoding: none)`.
-/// - `center`, `zoom` | `bbox`: locate the map for overlay placement. All
-///   three are optional: the CLI embeds the map's *resolved* viewport (after
-///   aspect padding and margin) into the SVG, and `#map` reads it back
-///   automatically. Pass `center` (lat, lon) + `zoom` or `bbox`
-///   (west, south, east, north) only to override — e.g. when the SVG comes
-///   from another tool.
+/// - `center`, `zoom` | `bbox`: locate the map for `source` rendering — the
+///   area the plugin renders (resolved exactly like the CLI: aspect padding
+///   plus margin). For overlays the viewport *embedded in the SVG* is
+///   always authoritative, so overlays line up regardless of padding.
 /// - `width`, `height`: display size. An absolute `width` is required for
 ///   `geojson`; an `auto` height is derived from the map's aspect ratio.
 /// - `fit`: how the image fills the box — `"contain"` (default), `"cover"`,
@@ -713,11 +711,21 @@
       let (box-w, box-h) = _resolve-box-size(width, height, data, fit, alt)
       // The viewport longitude window the map image shows, plus a locate
       // function mapping (lat, lon) to fractional canvas coordinates.
-      // Prefer an explicit `center`/`bbox`; otherwise read the viewport the
-      // CLI embedded in the SVG (it is the *resolved* one — aspect padding
-      // and margin included — so overlays line up exactly).
+      // The viewport embedded in the SVG is authoritative: it is the
+      // *resolved* one (aspect padding and margin included), so overlays
+      // line up exactly. An explicit `center`/`bbox` is only honored for
+      // SVGs without the embedded comment (e.g. from other tools) — for
+      // mappa-mundi SVGs a raw `bbox` would never match the padded
+      // viewport and would misplace every overlay.
       let embedded = _viewport-from-svg(data)
-      let (v-west, v-east, locate) = if center != none {
+      let (v-west, v-east, locate) = if embedded != none {
+        let (west, south, east, north) = embedded
+        (
+          west,
+          east,
+          (lat, lon) => _frac-bbox(lat, lon, west, south, east, north),
+        )
+      } else if center != none {
         let (clat, clon) = center
         // In center/zoom mode the viewport extent depends on the pixel size
         // the CLI assumed (viewBox pt at dpi) — hence pixel-size here.
@@ -739,13 +747,6 @@
         )
       } else if bbox != none {
         let (west, south, east, north) = bbox
-        (
-          west,
-          east,
-          (lat, lon) => _frac-bbox(lat, lon, west, south, east, north),
-        )
-      } else if embedded != none {
-        let (west, south, east, north) = embedded
         (
           west,
           east,

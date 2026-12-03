@@ -219,7 +219,8 @@ renders correctly in both the baked SVG and the Typst overlay.
 - **`--overlay-typst`**: the CLI skips baking; the `#map(...)` package draws
   the overlays as vector curves after embedding. Styling stays editable from
   Typst. The package reads the map's resolved viewport from the SVG
-  automatically, so no `bbox`/`center` is needed — pass one only to override.
+  automatically, so overlays line up regardless of padding — `bbox`/
+  `center` only tell `source:` mode *where to render*.
 
 ### Typst reference
 
