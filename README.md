@@ -71,7 +71,7 @@ mappa-mundi render \
 | `--size-pt` | — | Output size directly in points `WIDTHxHEIGHT` (1 SVG unit = 1 pt on paper). |
 | `--dpi` | `192` | Pixels per inch used to convert `--size` to points. |
 | `--geojson` | — | GeoJSON overlay file (RFC 7946); repeatable. Baked into the SVG unless `--overlay-typst` is given. |
-| `--style` | built-in theme | Theme TOML replacing any subset of the built-in grayscale theme. |
+| `--style` | built-in theme | Theme TOML replacing any subset of the built-in light OpenStreetMap-style theme. |
 | `--overlay-typst` | off | Don't bake overlays; the Typst package draws them as vector curves after embedding. |
 | `--attribution` | `© OpenStreetMap contributors, ODbL` | Map attribution shown on the map. |
 | `-o, --out` | `map.svg` | Output SVG path. |
@@ -79,18 +79,18 @@ mappa-mundi render \
 
 ### Basemap style
 
-The built-in theme is a grayscale print style (black-and-white laser printers,
-no ink): light landcover, darker water and buildings, class-ranked roads and
-paths with widths and dashes, deduplicated road and place labels — at most 24
-tiles per map, zoom auto-selected (or pinned by `--zoom` with `--center`).
+The built-in default theme is a **light-mode style in the look of
+OpenStreetMap's standard map** (openstreetmap-carto palette): beige land
+`#f2efe9`, OSM water blue `#aad3df`, building beige, green vegetation,
+salmon motorways, white residential streets, and subtle footway dashes.
+Tiles are auto-selected (at most 24 per map, zoom auto-chosen, or pinned by
+`--zoom` with `--center`), and road/place labels are deduplicated and capped.
 
-A custom theme replaces any subset of it:
+A custom theme replaces any subset of the default:
 
 ```toml
 [water]
-fill = "#b3d6f7"        # not grayscale? your printer, your choice
-line = "#8ab4e0"
-line-width = 0.7
+fill = "#1c5f8a"        # deep blue water
 
 [roads.motorway]
 stroke = "#e0803a"
@@ -101,9 +101,17 @@ road-color = "#555555"
 ```
 
 Keys not present keep their built-in values. All recognized sections:
-`background`, `[landcover]`, `[water]`, `[buildings]`, `[roads.motorway]`,
-`[roads.primary]`, `[roads.secondary]`, `[roads.tertiary]`, `[roads.minor]`,
-`[roads.path]`, `[roads.rail]`, `[roads.ferry]`, `[roads.other]`, `[labels]`.
+`background`, `[landcover]`, `[landuse]`, `[water]`, `[buildings]`,
+`[roads.motorway]`, `[roads.primary]`, `[roads.secondary]`, `[roads.tertiary]`,
+`[roads.minor]`, `[roads.path]`, `[roads.rail]`, `[roads.ferry]`,
+`[roads.other]`, `[labels]`.
+
+The repository ships a worked example, **`themes/grayscale-print.toml`**: the
+same map as a black-and-white laser-print style (no ink, maximum legibility):
+
+```sh
+mappa-mundi render ... --style themes/grayscale-print.toml
+```
 
 ### GeoJSON overlays
 

@@ -1,0 +1,88 @@
+# Example customization for mappa-mundi: a grayscale print style tuned for
+# black-and-white laser printers (no ink, maximum legibility). Use it with
+#
+#   mappa-mundi render ... --style themes/grayscale-print.toml
+#
+# A theme file replaces any subset of the built-in default (themes are
+# merged over the light OpenStreetMap-style default theme) — entries left
+# out keep their defaults.
+#
+# All colors are #rrggbb.
+
+background = "#ffffff"
+
+[landcover]
+fill = "#efefef"         # landcover / park / area polygons
+
+[landuse]
+fill = "#efefef"         # residential / built-up landuse
+
+[water]
+fill = "#dcdcdc"     # water polygons
+line = "#cfcfcf"     # waterway lines
+line-width = 0.6
+
+[buildings]
+fill = "#e4e4e4"
+
+# Road keys are the class groups the renderer maps MVT classes onto
+# (see style::road_key). `dash` is an SVG stroke-dasharray.
+# `label_priority` ranks road-name labels (higher = drawn first);
+# when omitted it is derived from the road class.
+
+[roads.motorway]     # motorway, trunk
+stroke = "#8d8d8d"
+width = 1.0
+label_priority = 3
+
+[roads.primary]      # primary, motorway_link, trunk_link
+stroke = "#929292"
+width = 0.9
+label_priority = 3
+
+[roads.secondary]    # secondary, primary_link
+stroke = "#9a9a9a"
+width = 0.8
+label_priority = 2
+
+[roads.tertiary]     # tertiary, secondary_link
+stroke = "#a0a0a0"
+width = 0.7
+label_priority = 2
+
+[roads.minor]        # minor, residential, living_street, unclassified, service, street
+stroke = "#a8a8a8"
+width = 0.55
+label_priority = 1
+
+[roads.path]         # path, footway, pedestrian, cycleway, track, steps, bridleway
+stroke = "#adadad"
+width = 0.45
+dash = "2.4 2.4"
+label_priority = 1
+
+[roads.rail]         # rail, light_rail, tram, subway
+stroke = "#b5b5b5"
+width = 0.5
+dash = "1.2 2.2"
+label_priority = 0
+
+[roads.ferry]
+stroke = "#b5b5b5"
+width = 0.4
+dash = "3 3"
+label_priority = 0
+
+[roads.other]        # everything else
+stroke = "#a8a8a8"
+width = 0.55
+label_priority = 0
+
+[labels]
+road-color = "#6a6a6a"
+place-color = "#5a5a5a"
+halo = "#ffffff"
+road-size = 7.0
+place-size = 8.0
+max-roads = 12
+max-places = 4

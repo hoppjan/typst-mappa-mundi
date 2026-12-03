@@ -8,9 +8,9 @@ use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
-/// The built-in default theme: a grayscale print style, tuned for
-/// black-and-white laser printers (no ink, maximum legibility).
-pub const DEFAULT_THEME_TOML: &str = include_str!("themes/grayscale-print.toml");
+/// The built-in default theme: a light-mode style in the look of
+/// OpenStreetMap's standard map (openstreetmap-carto palette).
+pub const DEFAULT_THEME_TOML: &str = include_str!("themes/osm-light.toml");
 
 /// How a MVT layer/class maps onto a `[roads.<key>]` theme entry.
 pub fn road_key(class: &str) -> &'static str {
@@ -33,6 +33,7 @@ pub fn road_key(class: &str) -> &'static str {
 pub struct Style {
     pub background: String,
     pub landcover_fill: String,
+    pub landuse_fill: String,
     pub water_fill: String,
     pub water_line: String,
     pub water_line_width: f64,
@@ -74,6 +75,8 @@ struct ThemeFile {
     background: String,
     #[serde(default = "default_landcover_fill")]
     landcover: Landcover,
+    #[serde(default = "default_landuse_fill")]
+    landuse: Landuse,
     #[serde(default = "default_water")]
     water: Water,
     #[serde(default = "default_buildings_fill")]
@@ -86,6 +89,11 @@ struct ThemeFile {
 
 #[derive(Debug, Deserialize)]
 struct Landcover {
+    fill: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct Landuse {
     fill: String,
 }
 
@@ -132,32 +140,35 @@ struct LabelEntry {
 }
 
 fn default_background() -> String {
-    "#ffffff".into()
+    "#f2efe9".into()
 }
 fn default_landcover_fill() -> Landcover {
-    Landcover { fill: "#efefef".into() }
+    Landcover { fill: "#cdebb0".into() }
+}
+fn default_landuse_fill() -> Landuse {
+    Landuse { fill: "#e0dfdf".into() }
 }
 fn default_water() -> Water {
     Water {
-        fill: "#dcdcdc".into(),
-        line: "#cfcfcf".into(),
+        fill: "#aad3df".into(),
+        line: "#aad3df".into(),
         line_width: 0.6,
     }
 }
 fn default_buildings_fill() -> Buildings {
-    Buildings { fill: "#e4e4e4".into() }
+    Buildings { fill: "#d9d0c9".into() }
 }
 fn default_water_line() -> String {
-    "#cfcfcf".into()
+    "#aad3df".into()
 }
 fn default_water_line_width() -> f64 {
     0.6
 }
 fn default_road_color() -> String {
-    "#6a6a6a".into()
+    "#4d4d4d".into()
 }
 fn default_place_color() -> String {
-    "#5a5a5a".into()
+    "#333333".into()
 }
 fn default_halo() -> String {
     "#ffffff".into()
@@ -243,6 +254,7 @@ impl Style {
         for (what, c) in [
             ("background", &theme.background),
             ("landcover.fill", &theme.landcover.fill),
+            ("landuse.fill", &theme.landuse.fill),
             ("water.fill", &theme.water.fill),
             ("water.line", &theme.water.line),
             ("buildings.fill", &theme.buildings.fill),
@@ -255,6 +267,7 @@ impl Style {
         Ok(Self {
             background: theme.background,
             landcover_fill: theme.landcover.fill,
+            landuse_fill: theme.landuse.fill,
             water_fill: theme.water.fill,
             water_line: theme.water.line,
             water_line_width: theme.water.line_width,
@@ -315,21 +328,28 @@ mod tests {
     use super::*;
 
     #[test]
-    fn default_theme_matches_grayscale_print() {
+    fn default_theme_matches_osm_light_palette() {
         let s = Style::default_theme().expect("built-in theme parses");
-        assert_eq!(s.background, "#ffffff");
-        assert_eq!(s.landcover_fill, "#efefef");
-        assert_eq!(s.water_fill, "#dcdcdc");
-        assert_eq!(s.buildings_fill, "#e4e4e4");
+        assert_eq!(s.background, "#f2efe9");
+        assert_eq!(s.landcover_fill, "#cdebb0");
+        assert_eq!(s.landuse_fill, "#e0dfdf");
+        assert_eq!(s.water_fill, "#aad3df");
+        assert_eq!(s.buildings_fill, "#d9d0c9");
 
         let motorway = s.road("motorway");
-        assert_eq!(motorway.stroke, "#8d8d8d");
+        assert_eq!(motorway.stroke, "#e892a2");
         assert_eq!(motorway.width, 1.0);
         assert_eq!(motorway.label_priority, 3);
         assert_eq!(s.road("trunk"), motorway);
 
+        let primary = s.road("primary");
+        assert_eq!(primary.stroke, "#fcd6a4");
+
+        let minor = s.road("residential");
+        assert_eq!(minor.stroke, "#ffffff");
+
         let path = s.road("footway");
-        assert_eq!(path.stroke, "#adadad");
+        assert_eq!(path.stroke, "#f2c4bb");
         assert_eq!(path.dash.as_deref(), Some("2.4 2.4"));
         assert_eq!(path.label_priority, 1);
 
@@ -342,25 +362,32 @@ mod tests {
     }
 
     #[test]
-    fn default_theme_colors_are_grayscale() {
-        // The print style demands r == g == b for every fixed color.
-        let s = Style::default_theme().unwrap();
-        let colors = [
+    fn grayscale_print_example_theme_is_a_valid_grayscale_override() {
+        // The shipped example customization (repository root, themes/) turns
+        // the default into a black-and-white laser-print style.
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../themes/grayscale-print.toml");
+        let toml = std::fs::read_to_string(&path).expect("example theme readable");
+        let s = Style::from_toml_str(&toml).expect("example theme parses");
+        for (c, what) in [
             (&s.background, "background"),
             (&s.landcover_fill, "landcover"),
+            (&s.landuse_fill, "landuse"),
             (&s.water_fill, "water"),
             (&s.water_line, "waterline"),
             (&s.buildings_fill, "buildings"),
             (&s.labels.road_color, "road labels"),
             (&s.labels.place_color, "place labels"),
             (&s.labels.halo, "halo"),
-        ];
-        for (c, what) in colors {
+        ] {
             assert_grayscale(c, what);
         }
         for r in s.roads.values() {
             assert_grayscale(&r.stroke, "road stroke");
         }
+        // It really overrides the default.
+        assert_eq!(s.water_fill, "#dcdcdc");
+        assert_eq!(s.road("motorway").stroke, "#8d8d8d");
     }
 
     fn assert_grayscale(c: &str, what: &str) {
@@ -385,13 +412,13 @@ mod tests {
         )
         .unwrap();
         assert_eq!(s.water_fill, "#001122");
-        assert_eq!(s.water_line, "#cfcfcf"); // untouched sibling
+        assert_eq!(s.water_line, "#aad3df"); // untouched sibling
         let motorway = s.road("motorway");
         assert_eq!(motorway.stroke, "#000000");
         assert_eq!(motorway.width, 1.4);
         assert_eq!(motorway.label_priority, 3); // class-derived fallback kept
         // Untouched entries survive.
-        assert_eq!(s.road("path").stroke, "#adadad");
+        assert_eq!(s.road("path").stroke, "#f2c4bb");
     }
 
     #[test]

@@ -53,7 +53,7 @@ fn render_with_basemap_and_snippet() {
     assert!(text.contains("<svg"), "svg root");
     assert!(text.contains("<rect"), "background");
     // Basemap layers from the fixture.
-    assert!(text.contains("#efefef"), "landcover");
+    assert!(text.contains("#cdebb0"), "landcover");
     roxmltree::Document::parse(&text).expect("valid XML");
     // Snippet references the package and reads the file from the document;
     // it carries the resolved viewport (in degrees) for overlay placement.

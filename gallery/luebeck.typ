@@ -14,5 +14,5 @@
 
 #align(center, text(size: 9pt)[
   Lübeck's old town island and its surroundings as a vector basemap from a \
-  PMTiles extract, grayscale print style. Pure SVG — sharp at any size.
+  PMTiles extract, light OpenStreetMap style. Pure SVG — sharp at any size.
 ])

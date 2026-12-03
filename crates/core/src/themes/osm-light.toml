@@ -1,21 +1,26 @@
-# The default mappa-mundi theme: a grayscale print style tuned for
-# black-and-white laser printers. A custom theme file
-# replaces any subset of this file — entries left out keep their defaults.
+# The default mappa-mundi theme: a light-mode style in the look of
+# OpenStreetMap's standard map (openstreetmap-carto palette). A custom theme
+# file replaces any subset of this file — entries left out keep their
+# defaults. See `themes/grayscale-print.toml` in the repository for a
+# worked example (a black-and-white laser-print style).
 #
 # All colors are #rrggbb.
 
-background = "#ffffff"
+background = "#f2efe9"   # OSM land
 
 [landcover]
-fill = "#efefef"     # landcover / landuse / park / area polygons
+fill = "#cdebb0"         # vegetation / parks (openstreetmap-carto green)
+
+[landuse]
+fill = "#e0dfdf"         # residential / built-up landuse (OSM gray)
 
 [water]
-fill = "#dcdcdc"     # water polygons
-line = "#cfcfcf"     # waterway lines
+fill = "#aad3df"         # OSM water blue
+line = "#aad3df"
 line-width = 0.6
 
 [buildings]
-fill = "#e4e4e4"
+fill = "#d9d0c9"         # OSM building beige
 
 # Road keys are the class groups the renderer maps MVT classes onto
 # (see style::road_key). `dash` is an SVG stroke-dasharray.
@@ -23,56 +28,56 @@ fill = "#e4e4e4"
 # when omitted it is derived from the road class.
 
 [roads.motorway]     # motorway, trunk
-stroke = "#8d8d8d"
+stroke = "#e892a2"
 width = 1.0
 label_priority = 3
 
 [roads.primary]      # primary, motorway_link, trunk_link
-stroke = "#929292"
+stroke = "#fcd6a4"
 width = 0.9
 label_priority = 3
 
 [roads.secondary]    # secondary, primary_link
-stroke = "#9a9a9a"
+stroke = "#f7fabf"
 width = 0.8
 label_priority = 2
 
 [roads.tertiary]     # tertiary, secondary_link
-stroke = "#a0a0a0"
+stroke = "#f7fabf"
 width = 0.7
 label_priority = 2
 
 [roads.minor]        # minor, residential, living_street, unclassified, service, street
-stroke = "#a8a8a8"
+stroke = "#ffffff"
 width = 0.55
 label_priority = 1
 
 [roads.path]         # path, footway, pedestrian, cycleway, track, steps, bridleway
-stroke = "#adadad"
-width = 0.45
+stroke = "#f2c4bb"
+width = 0.4
 dash = "2.4 2.4"
 label_priority = 1
 
 [roads.rail]         # rail, light_rail, tram, subway
-stroke = "#b5b5b5"
+stroke = "#aaaaaa"
 width = 0.5
 dash = "1.2 2.2"
 label_priority = 0
 
 [roads.ferry]
-stroke = "#b5b5b5"
+stroke = "#8ea9c9"
 width = 0.4
 dash = "3 3"
 label_priority = 0
 
 [roads.other]        # everything else
-stroke = "#a8a8a8"
+stroke = "#ffffff"
 width = 0.55
 label_priority = 0
 
 [labels]
-road-color = "#6a6a6a"
-place-color = "#5a5a5a"
+road-color = "#4d4d4d"
+place-color = "#333333"
 halo = "#ffffff"
 road-size = 7.0
 place-size = 8.0

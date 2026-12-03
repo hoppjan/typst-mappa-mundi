@@ -202,9 +202,15 @@ pub fn render(
                         continue;
                     }
                     match layer.name.as_str() {
-                        "landcover" | "landuse" | "park" | "area" => {
+                        "landcover" | "park" | "area" => {
                             fills.push((
                                 poly_svg(&paths, to_screen, &style.landcover_fill),
+                                0,
+                            ));
+                        }
+                        "landuse" => {
+                            fills.push((
+                                poly_svg(&paths, to_screen, &style.landuse_fill),
                                 0,
                             ));
                         }
