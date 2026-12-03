@@ -1,0 +1,74 @@
+{
+  "type": "FeatureCollection",
+  "bbox": [10.6795, 53.8630, 10.7060, 53.8760],
+  "features": [
+    {
+      "type": "Feature",
+      "id": "route",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [10.6870, 53.8640],
+          [10.6890, 53.8665],
+          [10.6920, 53.8685],
+          [10.6955, 53.8700],
+          [10.6985, 53.8718],
+          [10.7009, 53.8735],
+          [10.7012, 53.8752]
+        ]
+      },
+      "properties": {
+        "name": "Rallye route",
+        "stroke": "#c01c28",
+        "stroke-width": 1.6
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "campus-green",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [10.6905, 53.8660],
+            [10.6945, 53.8655],
+            [10.6952, 53.8676],
+            [10.6912, 53.8681],
+            [10.6905, 53.8660]
+          ]
+        ]
+      },
+      "properties": {
+        "name": "Campus green",
+        "fill": "#26a269",
+        "fill-opacity": 0.25,
+        "stroke": "#26a269",
+        "stroke-width": 0.8
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "start",
+      "geometry": { "type": "Point", "coordinates": [10.6870, 53.8640] },
+      "properties": { "name": "Start", "marker-color": "#1a5fb4", "marker-size": 11 }
+    },
+    {
+      "type": "Feature",
+      "id": "station-1",
+      "geometry": { "type": "Point", "coordinates": [10.6920, 53.8685] },
+      "properties": { "name": "Station 1", "marker-color": "#e5a50a" }
+    },
+    {
+      "type": "Feature",
+      "id": "station-2",
+      "geometry": { "type": "Point", "coordinates": [10.6985, 53.8718] },
+      "properties": { "name": "Station 2", "marker-color": "#e5a50a" }
+    },
+    {
+      "type": "Feature",
+      "id": "finish",
+      "geometry": { "type": "Point", "coordinates": [10.7012, 53.8752] },
+      "properties": { "name": "Finish", "marker-color": "#1a5fb4", "marker-size": 11 }
+    }
+  ]
+}

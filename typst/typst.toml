@@ -1,0 +1,11 @@
+[package]
+name = "mappa-mundi"
+version = "0.1.0"
+entrypoint = "lib.typ"
+authors = ["Jan Hopp <@hoppjan>"]
+license = "MIT"
+description = "Embed offline vector maps (PMTiles basemaps, GeoJSON overlays) rendered by the mappa-mundi CLI."
+repository = "https://github.com/hoppjan/typst-mappa-mundi"
+categories = ["visualization"]
+keywords = ["map", "geography", "geojson", "pmtiles", "openstreetmap"]
+disciplines = ["geography"]

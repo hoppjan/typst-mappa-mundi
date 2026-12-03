@@ -1,0 +1,19 @@
+[package]
+name = "mappa-mundi"
+description = "Render offline vector basemaps (PMTiles) with GeoJSON overlays to SVG for Typst documents"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "mappa-mundi"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+mappa-core = { path = "../core" }
+serde_json.workspace = true
+
+[dev-dependencies]
+roxmltree = "0.21"

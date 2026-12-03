@@ -1,0 +1,436 @@
+//! Map style: colors, stroke widths, dashes and label settings for the
+//! basemap, expressed as a TOML theme file.
+//!
+//! A theme replaces any *subset* of the built-in default theme (a grayscale
+//! print style). Unknown keys are an error so typos surface early.
+
+use anyhow::{Context, Result, bail};
+use serde::Deserialize;
+use std::collections::BTreeMap;
+
+/// The built-in default theme: laufzettel's grayscale print style, tuned for
+/// black-and-white laser printers (no ink, maximum legibility).
+pub const DEFAULT_THEME_TOML: &str = include_str!("themes/grayscale-print.toml");
+
+/// How a MVT layer/class maps onto a `[roads.<key>]` theme entry.
+pub fn road_key(class: &str) -> &'static str {
+    match class {
+        "motorway" | "trunk" => "motorway",
+        "primary" | "motorway_link" | "trunk_link" => "primary",
+        "secondary" | "primary_link" => "secondary",
+        "tertiary" | "secondary_link" => "tertiary",
+        "minor" | "residential" | "living_street" | "unclassified" | "service" | "street" => {
+            "minor"
+        }
+        "path" | "footway" | "pedestrian" | "cycleway" | "track" | "steps" | "bridleway" => "path",
+        "rail" | "light_rail" | "tram" | "subway" => "rail",
+        "ferry" => "ferry",
+        _ => "other",
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Style {
+    pub background: String,
+    pub landcover_fill: String,
+    pub water_fill: String,
+    pub water_line: String,
+    pub water_line_width: f64,
+    pub buildings_fill: String,
+    pub roads: BTreeMap<String, RoadStyle>,
+    pub labels: LabelStyle,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct RoadStyle {
+    /// Stroke color, `#rrggbb`.
+    pub stroke: String,
+    /// Stroke width in SVG units.
+    pub width: f64,
+    /// Optional dash pattern (SVG `stroke-dasharray`).
+    pub dash: Option<String>,
+    /// Label priority (higher = more important road names).
+    pub label_priority: u8,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LabelStyle {
+    pub road_color: String,
+    pub place_color: String,
+    pub halo: String,
+    /// Label font size in SVG units.
+    pub road_size: f64,
+    pub place_size: f64,
+    /// Cap on labels per map.
+    pub max_roads: usize,
+    pub max_places: usize,
+}
+
+// -- TOML schema (snake_case keys) -----------------------------------------
+
+#[derive(Debug, Deserialize)]
+struct ThemeFile {
+    #[serde(default = "default_background")]
+    background: String,
+    #[serde(default = "default_landcover_fill")]
+    landcover: Landcover,
+    #[serde(default = "default_water")]
+    water: Water,
+    #[serde(default = "default_buildings_fill")]
+    buildings: Buildings,
+    #[serde(default)]
+    roads: BTreeMap<String, RoadEntry>,
+    #[serde(default)]
+    labels: LabelEntry,
+}
+
+#[derive(Debug, Deserialize)]
+struct Landcover {
+    fill: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct Water {
+    fill: String,
+    #[serde(default = "default_water_line")]
+    line: String,
+    #[serde(default = "default_water_line_width")]
+    line_width: f64,
+}
+
+#[derive(Debug, Deserialize)]
+struct Buildings {
+    fill: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct RoadEntry {
+    stroke: String,
+    width: f64,
+    #[serde(default)]
+    dash: Option<String>,
+    #[serde(default)]
+    label_priority: Option<u8>,
+}
+
+#[derive(Debug, Deserialize, Default)]
+struct LabelEntry {
+    #[serde(default = "default_road_color")]
+    road_color: String,
+    #[serde(default = "default_place_color")]
+    place_color: String,
+    #[serde(default = "default_halo")]
+    halo: String,
+    #[serde(default = "default_road_size")]
+    road_size: f64,
+    #[serde(default = "default_place_size")]
+    place_size: f64,
+    #[serde(default = "default_max_roads")]
+    max_roads: usize,
+    #[serde(default = "default_max_places")]
+    max_places: usize,
+}
+
+fn default_background() -> String {
+    "#ffffff".into()
+}
+fn default_landcover_fill() -> Landcover {
+    Landcover { fill: "#efefef".into() }
+}
+fn default_water() -> Water {
+    Water {
+        fill: "#dcdcdc".into(),
+        line: "#cfcfcf".into(),
+        line_width: 0.6,
+    }
+}
+fn default_buildings_fill() -> Buildings {
+    Buildings { fill: "#e4e4e4".into() }
+}
+fn default_water_line() -> String {
+    "#cfcfcf".into()
+}
+fn default_water_line_width() -> f64 {
+    0.6
+}
+fn default_road_color() -> String {
+    "#6a6a6a".into()
+}
+fn default_place_color() -> String {
+    "#5a5a5a".into()
+}
+fn default_halo() -> String {
+    "#ffffff".into()
+}
+fn default_road_size() -> f64 {
+    7.0
+}
+fn default_place_size() -> f64 {
+    8.0
+}
+fn default_max_roads() -> usize {
+    12
+}
+fn default_max_places() -> usize {
+    4
+}
+
+/// Label priorities for road classes that have them in the default theme.
+/// Road entries without `label_priority` fall back to the class-derived
+/// priority of the matching `road_key`.
+fn fallback_label_priority(key: &str) -> u8 {
+    match key {
+        "motorway" => 3,
+        "primary" => 3,
+        "secondary" => 2,
+        "tertiary" => 2,
+        "minor" => 1,
+        "path" => 1,
+        _ => 0,
+    }
+}
+
+impl Style {
+    /// The embedded default theme.
+    pub fn default_theme() -> Result<Self> {
+        Self::from_toml_str(DEFAULT_THEME_TOML)
+    }
+
+    /// Parses a theme; the given TOML replaces any subset of the default.
+    pub fn from_toml_str(s: &str) -> Result<Self> {
+        let user: toml::Value =
+            toml::from_str(s).map_err(|e| anyhow::anyhow!("invalid style TOML: {e}"))?;
+        let mut merged = toml::from_str::<toml::Value>(DEFAULT_THEME_TOML)
+            .expect("built-in theme must parse");
+        merge(&mut merged, user);
+        let theme: ThemeFile = merged
+            .try_into()
+            .map_err(|e| anyhow::anyhow!("invalid style TOML: {e}"))?;
+        Self::from_theme(theme)
+    }
+
+    fn from_theme(theme: ThemeFile) -> Result<Self> {
+        let mut roads = BTreeMap::new();
+        for (key, entry) in theme.roads {
+            if key == "other" && entry.label_priority.is_none() {
+                // "other" has no class-derived priority; keep 0.
+            }
+            let priority = entry
+                .label_priority
+                .unwrap_or_else(|| fallback_label_priority(&key));
+            if entry.width <= 0.0 {
+                bail!("roads.{key}: width must be > 0");
+            }
+            roads.insert(
+                key,
+                RoadStyle {
+                    stroke: entry.stroke,
+                    width: entry.width,
+                    dash: entry.dash,
+                    label_priority: priority,
+                },
+            );
+        }
+        for required in ["motorway", "primary", "secondary", "tertiary", "minor", "path", "rail", "ferry", "other"] {
+            if !roads.contains_key(required) {
+                bail!("style is missing [roads.{required}]");
+            }
+        }
+        let labels = theme.labels;
+        if labels.max_roads == 0 || labels.max_places == 0 {
+            bail!("labels.max-roads and labels.max-places must be > 0");
+        }
+        for (what, c) in [
+            ("background", &theme.background),
+            ("landcover.fill", &theme.landcover.fill),
+            ("water.fill", &theme.water.fill),
+            ("water.line", &theme.water.line),
+            ("buildings.fill", &theme.buildings.fill),
+        ] {
+            check_color(what, c)?;
+        }
+        for (key, r) in &roads {
+            check_color(&format!("roads.{key}.stroke"), &r.stroke)?;
+        }
+        Ok(Self {
+            background: theme.background,
+            landcover_fill: theme.landcover.fill,
+            water_fill: theme.water.fill,
+            water_line: theme.water.line,
+            water_line_width: theme.water.line_width,
+            buildings_fill: theme.buildings.fill,
+            roads,
+            labels: LabelStyle {
+                road_color: labels.road_color,
+                place_color: labels.place_color,
+                halo: labels.halo,
+                road_size: labels.road_size,
+                place_size: labels.place_size,
+                max_roads: labels.max_roads,
+                max_places: labels.max_places,
+            },
+        })
+    }
+
+    /// The style entry for a road class (falls back to `other`).
+    pub fn road(&self, class: &str) -> &RoadStyle {
+        let key = road_key(class);
+        self.roads.get(key).unwrap_or_else(|| {
+            self.roads
+                .get("other")
+                .expect("style validates that [roads.other] exists")
+        })
+    }
+}
+
+fn check_color(what: &str, c: &str) -> Result<()> {
+    let hex = c.strip_prefix('#').context(format!("{what}: color must start with '#'"))?;
+    if hex.len() != 6 || !hex.chars().all(|ch| ch.is_ascii_hexdigit()) {
+        bail!("{what}: color must be #rrggbb, got {c:?}");
+    }
+    Ok(())
+}
+
+/// Recursively merges `user` over `base` (tables merge per-key, values replace).
+fn merge(base: &mut toml::Value, user: toml::Value) {
+    match (base, user) {
+        (toml::Value::Table(base_t), toml::Value::Table(user_t)) => {
+            for (k, v) in user_t {
+                match base_t.get_mut(&k) {
+                    Some(base_v) if base_v.is_table() && v.is_table() => {
+                        merge(base_v, v);
+                    }
+                    _ => {
+                        base_t.insert(k, v);
+                    }
+                }
+            }
+        }
+        (base, user) => *base = user,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_theme_matches_laufzettel_grayscale() {
+        let s = Style::default_theme().expect("built-in theme parses");
+        assert_eq!(s.background, "#ffffff");
+        assert_eq!(s.landcover_fill, "#efefef");
+        assert_eq!(s.water_fill, "#dcdcdc");
+        assert_eq!(s.buildings_fill, "#e4e4e4");
+
+        let motorway = s.road("motorway");
+        assert_eq!(motorway.stroke, "#8d8d8d");
+        assert_eq!(motorway.width, 1.0);
+        assert_eq!(motorway.label_priority, 3);
+        assert_eq!(s.road("trunk"), motorway);
+
+        let path = s.road("footway");
+        assert_eq!(path.stroke, "#adadad");
+        assert_eq!(path.dash.as_deref(), Some("2.4 2.4"));
+        assert_eq!(path.label_priority, 1);
+
+        let rail = s.road("tram");
+        assert_eq!(rail.dash.as_deref(), Some("1.2 2.2"));
+        assert_eq!(rail.label_priority, 0);
+
+        // Unknown classes fall back to `other`.
+        assert_eq!(s.road("gondola").stroke, s.road("other").stroke);
+    }
+
+    #[test]
+    fn default_theme_colors_are_grayscale() {
+        // The print style demands r == g == b for every fixed color.
+        let s = Style::default_theme().unwrap();
+        let colors = [
+            (&s.background, "background"),
+            (&s.landcover_fill, "landcover"),
+            (&s.water_fill, "water"),
+            (&s.water_line, "waterline"),
+            (&s.buildings_fill, "buildings"),
+            (&s.labels.road_color, "road labels"),
+            (&s.labels.place_color, "place labels"),
+            (&s.labels.halo, "halo"),
+        ];
+        for (c, what) in colors {
+            assert_grayscale(c, what);
+        }
+        for r in s.roads.values() {
+            assert_grayscale(&r.stroke, "road stroke");
+        }
+    }
+
+    fn assert_grayscale(c: &str, what: &str) {
+        let hex = c.strip_prefix('#').expect("hex color");
+        let r = u8::from_str_radix(&hex[0..2], 16).unwrap();
+        let g = u8::from_str_radix(&hex[2..4], 16).unwrap();
+        let b = u8::from_str_radix(&hex[4..6], 16).unwrap();
+        assert_eq!(r, g, "{what} ({c}) is not grayscale");
+        assert_eq!(g, b, "{what} ({c}) is not grayscale");
+    }
+
+    #[test]
+    fn partial_override_merges_over_defaults() {
+        let s = Style::from_toml_str(
+            r##"
+            [water]
+            fill = "#001122"
+            [roads.motorway]
+            stroke = "#000000"
+            width = 1.4
+            "##,
+        )
+        .unwrap();
+        assert_eq!(s.water_fill, "#001122");
+        assert_eq!(s.water_line, "#cfcfcf"); // untouched sibling
+        let motorway = s.road("motorway");
+        assert_eq!(motorway.stroke, "#000000");
+        assert_eq!(motorway.width, 1.4);
+        assert_eq!(motorway.label_priority, 3); // class-derived fallback kept
+        // Untouched entries survive.
+        assert_eq!(s.road("path").stroke, "#adadad");
+    }
+
+    #[test]
+    fn overrides_can_change_label_priority() {
+        let s = Style::from_toml_str(
+            r##"
+            [roads.minor]
+            stroke = "#777777"
+            width = 0.6
+            label_priority = 3
+            "##,
+        )
+        .unwrap();
+        assert_eq!(s.road("residential").label_priority, 3);
+    }
+
+    #[test]
+    fn rejects_bad_input() {
+        assert!(Style::from_toml_str("nonsense [ [").is_err());
+        assert!(Style::from_toml_str("background = \"red\"").is_err()); // not #rrggbb
+        assert!(Style::from_toml_str("[water]\nfill = \"#12345\"\n").is_err());
+        assert!(
+            Style::from_toml_str(
+                "[roads.motorway]\nstroke = \"#000000\"\nwidth = 0\n"
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn road_key_mapping() {
+        assert_eq!(road_key("trunk"), "motorway");
+        assert_eq!(road_key("trunk_link"), "primary");
+        assert_eq!(road_key("primary_link"), "secondary");
+        assert_eq!(road_key("secondary_link"), "tertiary");
+        assert_eq!(road_key("residential"), "minor");
+        assert_eq!(road_key("steps"), "path");
+        assert_eq!(road_key("subway"), "rail");
+        assert_eq!(road_key("ferry"), "ferry");
+        assert_eq!(road_key("aeroway"), "other");
+    }
+}

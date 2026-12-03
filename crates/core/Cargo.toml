@@ -1,0 +1,21 @@
+[package]
+name = "mappa-core"
+description = "Offline vector map engine: PMTiles basemaps and GeoJSON overlays rendered to SVG"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ab_glyph.workspace = true
+anyhow.workspace = true
+brotli-decompressor.workspace = true
+fast_hilbert.workspace = true
+flate2.workspace = true
+ruzstd.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+roxmltree = "0.21"
