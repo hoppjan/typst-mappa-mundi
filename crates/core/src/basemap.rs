@@ -40,7 +40,8 @@ impl Basemap {
         self.archive.max_zoom
     }
 
-    fn tile(&self, z: u8, x: u32, y: u32) -> Result<Option<Vec<u8>>> {
+    /// Returns the decompressed tile bytes at (z, x, y); None if not present.
+    pub fn tile(&self, z: u8, x: u32, y: u32) -> Result<Option<Vec<u8>>> {
         if let Some(cached) = self.cache.borrow().get(&(z, x, y)) {
             return Ok(cached.clone());
         }
@@ -211,20 +212,24 @@ pub fn render(
                         continue;
                     }
                     match layer.name.as_str() {
+                        "water" => {
+                            // Water FIRST: OSM styles draw landcover/landuse/
+                            // buildings over it, so water polygons that
+                            // enclose land (e.g. a river looping around an
+                            // island) don't flood the land.
+                            fills.push((poly_svg(&paths, to_screen, &style.water_fill), 0));
+                        }
                         "landcover" | "park" | "area" => {
                             fills.push((
                                 poly_svg(&paths, to_screen, &style.landcover_fill),
-                                0,
+                                1,
                             ));
                         }
                         "landuse" => {
                             fills.push((
                                 poly_svg(&paths, to_screen, &style.landuse_fill),
-                                0,
+                                1,
                             ));
-                        }
-                        "water" => {
-                            fills.push((poly_svg(&paths, to_screen, &style.water_fill), 2));
                         }
                         "waterway" => {
                             lines.push(LineDraw {
@@ -241,7 +246,7 @@ pub fn render(
                         "buildings" | "building" => {
                             fills.push((
                                 poly_svg(&paths, to_screen, &style.buildings_fill),
-                                1,
+                                2,
                             ));
                         }
                         "transportation" | "roads" => {
@@ -298,7 +303,7 @@ pub fn render(
         }
     }
 
-    // Fills in fixed order: light areas first, then darker ones.
+    // Fills in fixed order: water first, then land over it, then buildings.
     fills.sort_by_key(|(_, order)| *order);
     // Lines thin before thick.
     lines.sort_by_key(|l| (l.width * 1000.0) as u32);
