@@ -228,7 +228,7 @@ fn furniture_svg(
                 by = y + 2.5
             );
         }
-        if let Some(glyphs) = GlyphPaths::new(text_size, false) {
+        if let Some(glyphs) = GlyphPaths::new(text_size) {
             if let Some(label_svg) = glyphs.render(
                 &label,
                 x0 + len / 2.0,
@@ -245,7 +245,7 @@ fn furniture_svg(
 
     // Attribution, bottom right.
     if any_tiles && !attribution.is_empty() {
-        if let Some(glyphs) = GlyphPaths::new(text_size, false) {
+        if let Some(glyphs) = GlyphPaths::new(text_size) {
             if let Some(attr_svg) = glyphs.render(
                 attribution,
                 width_pt - pad,

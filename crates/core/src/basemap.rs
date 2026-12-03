@@ -423,7 +423,7 @@ impl Label {
             LabelKind::Place => (labels.place_size, &labels.place_color, -6.0),
             LabelKind::Road => (labels.road_size, &labels.road_color, 0.0),
         };
-        let Some(glyphs) = GlyphPaths::new(size, false) else {
+        let Some(glyphs) = GlyphPaths::new(size) else {
             return String::new();
         };
         glyphs

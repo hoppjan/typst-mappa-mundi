@@ -1,8 +1,8 @@
 # Build the WASM plugin into typst/ (needed for `source:` maps).
 plugin:
     rustup target add wasm32-unknown-unknown
-    cargo build --release -p mappa-plugin --target wasm32-unknown-unknown
-    cp target/wasm32-unknown-unknown/release/mappa_plugin.wasm typst/mappa.wasm
+    RUSTFLAGS="-C target-feature=+bulk-memory" cargo build --profile wasm -p mappa-plugin --target wasm32-unknown-unknown
+    wasm-opt -Oz --strip-debug --enable-bulk-memory-opt --enable-nontrapping-float-to-int target/wasm32-unknown-unknown/wasm/mappa_plugin.wasm -o typst/mappa.wasm
 
 # Render the gallery source maps and compile every example to a PNG.
 gallery: plugin

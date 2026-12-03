@@ -1,26 +1,31 @@
 //! Text output as SVG paths (outline glyphs) — independent of installed
 //! fonts and therefore fully deterministic.
 //!
-//! Font source: DejaVu Sans Mono (TTF, TrueType outlines), bundled in
-//! `crates/core/fonts` (see LICENSE there). Outlines are delivered by
-//! ab_glyph (scaled incl. the y-flip as customary in ab_glyph).
+//! Font source: DejaVu Sans Mono (TTF, TrueType outlines). The font is
+//! deflate-compressed at build time (`build.rs`) and decompressed once on
+//! first use, keeping the binary small (see LICENSE-DejaVu / `fonts/LICENSE`).
 
 use ab_glyph::{
     Font as _, FontArc, Glyph, GlyphId, OutlineCurve, PxScale, PxScaleFont, ScaleFont as _,
 };
+use flate2::read::DeflateDecoder;
 use std::fmt::Write as _;
+use std::io::Read as _;
 use std::sync::OnceLock;
 
 static REGULAR: OnceLock<FontArc> = OnceLock::new();
-static BOLD: OnceLock<FontArc> = OnceLock::new();
 
-const REGULAR_TTF: &[u8] = include_bytes!("../fonts/DejaVuSansMono.ttf");
-const BOLD_TTF: &[u8] = include_bytes!("../fonts/DejaVuSansMono-Bold.ttf");
+/// The bundled font, deflate-compressed by `build.rs`.
+static REGULAR_TTF: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/DejaVuSansMono.ttf.deflate"));
 
-fn load(bold: bool) -> Option<&'static FontArc> {
-    let slot = if bold { &BOLD } else { &REGULAR };
-    let bytes = if bold { BOLD_TTF } else { REGULAR_TTF };
-    Some(slot.get_or_init(|| FontArc::try_from_slice(bytes).expect("bundled font parses")))
+fn load() -> &'static FontArc {
+    REGULAR.get_or_init(|| {
+        let mut raw = Vec::new();
+        DeflateDecoder::new(REGULAR_TTF)
+            .read_to_end(&mut raw)
+            .expect("bundled font decompresses");
+        FontArc::try_from_vec(raw).expect("bundled font parses")
+    })
 }
 
 #[derive(Clone, Copy)]
@@ -38,8 +43,8 @@ pub struct GlyphPaths {
 }
 
 impl GlyphPaths {
-    pub fn new(size: f64, bold: bool) -> Option<Self> {
-        let font = load(bold)?;
+    pub fn new(size: f64) -> Option<Self> {
+        let font = load();
         let px = PxScale {
             x: size as f32,
             y: size as f32,
@@ -178,7 +183,7 @@ mod tests {
 
     #[test]
     fn loads_dejavu_and_renders() {
-        let glyphs = GlyphPaths::new(7.0, false).expect("typst-assets ships DejaVu Sans Mono");
+        let glyphs = GlyphPaths::new(7.0).expect("bundled font loads");
         let svg = glyphs
             .render("Test", 10.0, 10.0, Anchor::Middle, 0.0, "#000000", Some("#ffffff"))
             .expect("glyphs for ASCII");
@@ -189,7 +194,7 @@ mod tests {
 
     #[test]
     fn spaces_have_no_outline() {
-        let glyphs = GlyphPaths::new(7.0, false).unwrap();
+        let glyphs = GlyphPaths::new(7.0).unwrap();
         assert!(glyphs.width(" ") > 0.0);
         assert!(glyphs.render(" ", 0.0, 0.0, Anchor::Start, 0.0, "#000", None).is_none());
     }

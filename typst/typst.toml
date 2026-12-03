@@ -6,6 +6,7 @@ authors = ["Jan Hopp <@hoppjan>"]
 license = "MIT"
 description = "Embed offline maps into your docs and add GeoJSON overlays."
 repository = "https://github.com/hoppjan/typst-mappa-mundi"
+compiler = "0.15"
 categories = ["visualization"]
 keywords = ["map", "geography", "geojson", "pmtiles", "openstreetmap"]
 disciplines = ["geography"]
