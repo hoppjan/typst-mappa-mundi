@@ -8,7 +8,7 @@ use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
-/// The built-in default theme: laufzettel's grayscale print style, tuned for
+/// The built-in default theme: a grayscale print style, tuned for
 /// black-and-white laser printers (no ink, maximum legibility).
 pub const DEFAULT_THEME_TOML: &str = include_str!("themes/grayscale-print.toml");
 
@@ -315,7 +315,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn default_theme_matches_laufzettel_grayscale() {
+    fn default_theme_matches_grayscale_print() {
         let s = Style::default_theme().expect("built-in theme parses");
         assert_eq!(s.background, "#ffffff");
         assert_eq!(s.landcover_fill, "#efefef");

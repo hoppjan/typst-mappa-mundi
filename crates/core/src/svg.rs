@@ -351,8 +351,8 @@ mod tests {
             .join("tests/data/test-luebeck.pmtiles");
         let bm = Basemap::open(&path).unwrap();
         let mut s = spec(None);
-        // The fixture covers z=14 tiles around the Lübeck route area from
-        // laufzettel's integration test (10.68-10.70, 53.865-53.876).
+        // The fixture covers z=14 tiles around central Lübeck
+        // (10.68-10.70, 53.865-53.876).
         let pts = [(10.687, 53.8701), (10.695, 53.8695), (10.680, 53.865), (10.693, 53.876)]
             .iter()
             .map(|&(lon, lat)| mercator::project(lon, lat));
