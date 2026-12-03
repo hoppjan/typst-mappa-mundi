@@ -1,13 +1,14 @@
 # mappa-mundi
 
-Render **offline vector maps** in [Typst](https://typst.app) documents. One
-`#map(...)` call renders the basemap **at compile time** from a local
-[PMTiles](https://protomaps.com/docs/pmtiles) vector extract and draws
-GeoJSON overlays (RFC 7946) as vector curves on top — no tile server, no
-API key, no network. A small Rust CLI is included as an alternative way to
-pre-render the same map as a standalone SVG.
+Render **offline vector maps** in [Typst](https://typst.app) documents from a local [PMTiles](https://protomaps.com/docs/pmtiles) file!
+Draw GeoJSON overlays (RFC 7946) on your maps for sights and routes.
+
 
 ```typst
+#import "@local/mappa-mundi:0.1.0": map   // local installation
+#import "@preview/mappa-mundi:0.1.0": map // OR typst universe installation
+#import "mappa/map.typ": map              // OR copy typst/map.typ & typst/mappa.wasm into a mappa folder in your project to get it manually
+
 #map(
   source: read("region.pmtiles", encoding: none),   // local basemap extract
   bbox: (10.662, 53.848, 10.712, 53.880),
@@ -16,59 +17,13 @@ pre-render the same map as a standalone SVG.
 )
 ```
 
-## Why vector?
+## How to get the raw map data
 
-- **Offline and deterministic**: the extract is a single local file; identical
-  inputs render identical output, on every compile.
-- **Print-ready**: everything stays vector from OSM data to paper; text labels
-  are baked as glyph outline paths, so there are no font dependencies.
-- **Sharp at any size**: one render serves screen and print alike.
-
-## Installation
-
-### The Typst package
-
-The package lives in the `typst/` directory (`map.typ` + `mappa.wasm`). Two
-ways to use it:
-
-- **As a local package** — copy the contents of `typst/` into your Typst
-  package directory as `local/mappa-mundi/0.1.0`:
-  - Linux: `~/.local/share/typst/packages/local/mappa-mundi/0.1.0`
-  - macOS: `~/Library/Application Support/typst/packages/local/mappa-mundi/0.1.0`
-  - Windows: `%APPDATA%\typst\packages\local\mappa-mundi\0.1.0`
-
-  Then:
-
-  ```typst
-  #import "@local/mappa-mundi:0.1.0": map
-  ```
-
-- **By path** — copy `map.typ` and `mappa.wasm` into your project (the
-  `.wasm` next to `map.typ`; `plugin()` resolves relative to it) and import
-  where it is:
-
-  ```typst
-  #import "map.typ": map
-  ```
-
-### The CLI (optional)
-
-```sh
-cargo install --git https://github.com/hoppjan/typst-mappa-mundi
-```
-
-The CLI pre-renders maps as standalone SVGs — handy for typst.app or for a
-self-contained SVG with overlays baked in (see
-[The CLI](#the-cli)).
-
-### A basemap extract
-
-Both flows need a PMTiles **vector** extract (MVT tiles) of your region:
+You need a PMTiles file of the region:
 
 1. Install the `pmtiles` CLI from the
-   [go-pmtiles releases](https://github.com/protomaps/go-pmtiles/releases).
-2. Cut your region straight from the daily build over HTTP — no full-planet
-   download (see the
+   [go-pmtiles releases](https://github.com/protomaps/go-pmtiles/releases) or your favorite package repository.
+2. Get your region with the coordinates (see the
    [Protomaps guide](https://docs.protomaps.com/guide/getting-started)):
    ```sh
    pmtiles extract https://build.protomaps.com/20261201.pmtiles region.pmtiles \
@@ -84,11 +39,9 @@ Keep the cut small (a city or district) so compiles stay fast.
 
 ## Usage
 
-### Compile-time rendering (default)
+### Rendering in your Typst project
 
 ```typst
-#import "@local/mappa-mundi:0.1.0": map
-
 #map(
   source: read("region.pmtiles", encoding: none),
   bbox: (10.662, 53.848, 10.712, 53.880),  // area to render
@@ -100,24 +53,12 @@ Keep the cut small (a city or district) so compiles stay fast.
 
 Instead of `bbox` you can pass `center: (lat, lon)` together with `zoom`.
 
-Notes:
-
-- The map re-renders on every `typst compile` — deterministic and fully
-  offline, but keep the extract small.
-- `style-toml: read("theme.toml", encoding: none)` switches the basemap
-  theme (see [Themes](#themes)); `attribution` overrides the attribution
-  line.
-- Overlays are drawn by the package as **vector curves**, so they inherit
-  the document's sharpness and can be re-styled from Typst.
-- Prefer an absolute `width`; a relative one (e.g. `100%`) uses a 10 cm
-  reference for stroke proportions.
-
 ### GeoJSON overlays
 
-Overlays are RFC 7946 GeoJSON: all seven geometry types, plus Feature and
-FeatureCollection wrappers. Positions are `[lon, lat]`, `bbox` and foreign
-members are ignored, `null` geometries are skipped, and geometries crossing
-the antimeridian are drawn on both sides of the edge — cut or uncut.
+Overlays are RFC 7946 GeoJSON:
+all seven geometry types, plus Feature and FeatureCollection wrappers.
+Positions are `[lon, lat]`, `bbox` and foreign members are ignored,
+`null` geometries are skipped, and geometries crossing the antimeridian are drawn on both sides of the edge.
 
 Per-feature styling comes from each Feature's `properties`
 (simplestyle-compatible), falling back to the global `geojson-*` defaults:
@@ -132,8 +73,8 @@ Per-feature styling comes from each Feature's `properties`
 | `marker-color` | `#ff0000` | Point markers |
 | `marker-size` | `12.0` | Point markers |
 
-Colors are hex strings (`#rgb`, `#rrggbb`, `#rrggbbaa`); widths/sizes are
-numbers in typographic points.
+Colors are hex strings (`#rgb`, `#rrggbb`, `#rrggbbaa`); widths/sizes are numbers in typographic points.
+Polygon interior rings cut holes (even-odd fill).
 
 ```json
 {
@@ -145,8 +86,6 @@ numbers in typographic points.
   "properties": { "stroke": "#c01c28", "stroke-width": 1.6 }
 }
 ```
-
-Polygon interior rings cut holes (even-odd fill).
 
 ### `#map` reference
 
@@ -179,11 +118,7 @@ other tools).
 ### Themes
 
 The built-in default theme is a **light-mode style in the look of
-OpenStreetMap's standard map** (openstreetmap-carto palette): beige land
-`#f2efe9`, OSM water blue `#aad3df`, building beige, green vegetation,
-salmon motorways, white residential streets, and subtle footway dashes.
-Tiles are auto-selected (at most 128 per map; the zoom is chosen
-automatically for detail) and road/place labels are deduplicated and capped.
+OpenStreetMap's standard map**.
 
 A custom theme replaces any subset of the default and is passed as
 `style-toml`:
@@ -215,35 +150,25 @@ Keys not present keep their built-in values. All recognized sections:
 `[roads.minor]`, `[roads.path]`, `[roads.rail]`, `[roads.ferry]`,
 `[roads.other]`, `[labels]`.
 
-The repository ships a worked example, **`themes/grayscale-print.toml`**: the
-same map as a black-and-white laser-print style (no ink, maximum legibility).
+The repository contains an example, [`themes/grayscale-print.toml`](themes/grayscale-print.toml): the
+same map as a more minimal black-and-white style.
 
-### Using on typst.app
+## Gallery
 
-`@local/...` packages don't exist on typst.app, but the package files work
-there when copied into the project. Upload:
+> **Copyright notice.**
+>
+> The maps in this gallery use OpenStreetMap data (via Protomaps) — © OpenStreetMap contributors, ODbL.
+> If you embed a map in your own document, keep an attribution line.
 
-| File | Where |
-|---|---|
-| `typst/map.typ` | e.g. `mappa/map.typ` in your project |
-| `typst/mappa.wasm` | **same folder** as `map.typ` (`mappa/mappa.wasm`) |
+The `gallery/` directory contains standalone examples, each a Typst source
+(`<name>.typ`) and its compiled output (`<name>.png`); source maps live in
+`gallery/maps/`. The overlay example shows bus line 1 (Stadtwerke Lübeck
+Mobil, from OpenStreetMap) and the three historic parts of Lübeck's old town
+island.
 
-Then import by path instead of the package name:
-
-```typst
-#import "mappa/map.typ": map
-
-#map(
-  source: read("region.pmtiles", encoding: none),
-  bbox: (10.662, 53.848, 10.712, 53.880),
-  width: 10cm,
-  geojson: read("overlay.geojson", encoding: none),
-)
-```
-
-The WASM render re-runs on every compile (with debounce). If that gets slow,
-pre-render with the CLI and upload the SVG instead — then only the SVG and
-the GeoJSON are needed.
+| [Simple example](gallery/luebeck.typ) | [Baked GeoJSON overlay](gallery/luebeck-geojson.typ) | [Typst-drawn overlay](gallery/luebeck-overlay-typst.typ) | [Compile-time WASM render](gallery/luebeck-wasm.typ) |
+|---|---|---|---|
+| ![Lübeck basemap](gallery/luebeck.png) | ![Lübeck with baked overlay](gallery/luebeck-geojson.png) | ![Lübeck with Typst-drawn overlay](gallery/luebeck-overlay-typst.png) | ![Lübeck rendered by the WASM plugin](gallery/luebeck-wasm.png) |
 
 ## The CLI
 
@@ -283,34 +208,13 @@ package draws the overlays instead — styling stays editable from Typst.
 `--snippet` prints a ready-made `#map(...)` call, including the attribution
 line.
 
-## Gallery
-
-> **Copyright notice.** The maps in this gallery use OpenStreetMap data
-> (via Protomaps) — © OpenStreetMap contributors, ODbL. When you embed a map
-> in your own document, keep an attribution line (the default attribution
-> covers this).
-
-The `gallery/` directory contains standalone examples, each a Typst source
-(`<name>.typ`) and its compiled output (`<name>.png`); source maps live in
-`gallery/maps/`. The overlay example shows bus line 1 (Stadtwerke Lübeck
-Mobil, from OpenStreetMap) and the three historic parts of Lübeck's old town
-island.
-
-| [Simple example](gallery/luebeck.typ) | [Baked GeoJSON overlay](gallery/luebeck-geojson.typ) | [Typst-drawn overlay](gallery/luebeck-overlay-typst.typ) | [Compile-time WASM render](gallery/luebeck-wasm.typ) |
-|---|---|---|---|
-| ![Lübeck basemap](gallery/luebeck.png) | ![Lübeck with baked overlay](gallery/luebeck-geojson.png) | ![Lübeck with Typst-drawn overlay](gallery/luebeck-overlay-typst.png) | ![Lübeck rendered by the WASM plugin](gallery/luebeck-wasm.png) |
-
 ## Credits
 
-- The map engine's **PMTiles reader and MVT decoder** were originally
-  implemented by [Importantus](https://github.com/Importantus) with the help
-  of **Claude** (Anthropic AI) — this project is built on that foundation.
-  Thank you!
-- Map data rendered from **OpenStreetMap** is © OpenStreetMap contributors,
-  ODbL.
+- The map engine's **PMTiles reader and MVT decoder** were originally implemented by [Importantus](https://github.com/Importantus) with the help  of **Claude** — this project is built on that foundation.  Thank you!
+- Map data rendered from **OpenStreetMap** is © OpenStreetMap contributors,  ODbL.
 - Labels are set in **DejaVu Sans Mono** (bundled under its own license).
 
 ## License
 
-MIT. Map data rendered from OpenStreetMap is © OpenStreetMap contributors,
-ODbL.
+MIT.
+Map data rendered from OpenStreetMap is `© OpenStreetMap contributors, Open Database Licence (ODbL)`.

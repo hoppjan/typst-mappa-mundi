@@ -18,7 +18,7 @@
 #v(0.4cm)
 
 #align(center, text(size: 9pt)[
-  The same map rendered at compile time by the bundled WASM plugin — no CLI,
-  no network; the extract is read from the project directory and the GeoJSON
+  The same map rendered at compile time by the bundled WASM \ plugin — no CLI,
+  no network; the extract is read from the project directory and the GeoJSON \
   overlays are drawn as vector curves.
 ])
