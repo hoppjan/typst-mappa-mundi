@@ -166,9 +166,9 @@ The `gallery/` directory contains standalone examples, each a Typst source
 Mobil, from OpenStreetMap) and the three historic parts of Lübeck's old town
 island.
 
-| [Simple example](gallery/luebeck.typ) | [Baked GeoJSON overlay](gallery/luebeck-geojson.typ) | [Typst-drawn overlay](gallery/luebeck-overlay-typst.typ) | [Compile-time WASM render](gallery/luebeck-wasm.typ) |
+| [Compile-time WASM render](gallery/luebeck-wasm.typ) | [Simple example](gallery/luebeck.typ) | [Typst-drawn overlay](gallery/luebeck-overlay-typst.typ) | [Baked GeoJSON overlay](gallery/luebeck-geojson.typ) |
 |---|---|---|---|
-| ![Lübeck basemap](gallery/luebeck.png) | ![Lübeck with baked overlay](gallery/luebeck-geojson.png) | ![Lübeck with Typst-drawn overlay](gallery/luebeck-overlay-typst.png) | ![Lübeck rendered by the WASM plugin](gallery/luebeck-wasm.png) |
+| ![Lübeck rendered by the WASM plugin](gallery/luebeck-wasm.png) | ![Lübeck basemap](gallery/luebeck.png) | ![Lübeck with Typst-drawn overlay](gallery/luebeck-overlay-typst.png) | ![Lübeck with baked overlay](gallery/luebeck-geojson.png) |
 
 ## The CLI
 
@@ -210,8 +210,8 @@ line.
 
 ## Credits
 
-- The map engine's **PMTiles reader and MVT decoder** were originally implemented by [Importantus](https://github.com/Importantus) with the help  of **Claude** — this project is built on that foundation.  Thank you!
-- Map data rendered from **OpenStreetMap** is © OpenStreetMap contributors,  ODbL.
+- The map engine's **PMTiles reader and MVT decoder** were originally implemented by [Importantus](https://github.com/Importantus) with the help of **Claude** — this project is built on that foundation. Thank you!
+- Map data rendered from **OpenStreetMap** is © OpenStreetMap contributors, ODbL.
 - Labels are set in **DejaVu Sans Mono** (bundled under its own license).
 
 ## License
