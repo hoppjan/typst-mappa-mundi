@@ -81,6 +81,37 @@ basemap **at compile time** from a local PMTiles extract:
 Build the plugin with `just plugin` (needs the `wasm32-unknown-unknown`
 Rust target); the compiled `typst/mappa.wasm` ships with the package.
 
+### Using on typst.app
+
+`@local/...` packages don't exist on typst.app, but the package files work
+there when copied into the project. Upload:
+
+| File | Where |
+|---|---|
+| `typst/map.typ` | e.g. `mappa/map.typ` in your project |
+| `typst/mappa.wasm` | **same folder** as `map.typ` (`mappa/mappa.wasm`) — `plugin()` resolves relative to `map.typ` |
+
+Then import by path instead of the package name:
+
+```typst
+#import "mappa/map.typ": map
+
+#map(
+  source: read("region.pmtiles", encoding: none),
+  bbox: (10.662, 53.848, 10.712, 53.880),
+  width: 10cm,
+  geojson: read("overlay.geojson", encoding: none),
+)
+```
+
+Notes for the web app:
+
+- The WASM render re-runs on every compile (with debounce). Keep the
+  extract small, or skip the plugin entirely: pre-render with the CLI and
+  upload `map.svg` — then only the SVG and the GeoJSON are needed.
+- `typst/lib.typ` and `typst/typst.toml` are only needed for local package
+  installation, not for typst.app.
+
 ### CLI reference
 
 ```sh
