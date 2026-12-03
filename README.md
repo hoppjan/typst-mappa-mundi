@@ -229,6 +229,19 @@ Crate layout:
   (map composition), `glyphpath` (font-independent labels).
 - `crates/cli` (`mappa-mundi`): the render command and snippet printer.
 
+## Credits
+
+- The **PMTiles reader and MVT decoder** (`crates/core/src/pmtiles.rs`,
+  `crates/core/src/mvt.rs`) were originally implemented by
+  [Importantus](https://github.com/Importantus) with the help of
+  **Claude** (Anthropic AI) for the
+  [laufzettel](https://github.com/hoppjan/laufzettel) project — this repo's
+  map engine is built on that foundation. Thank you!
+- Map data rendered from **OpenStreetMap** is © OpenStreetMap contributors,
+  ODbL.
+- Labels are set in **DejaVu Sans Mono** (bundled under its own license in
+  `crates/core/fonts/`).
+
 ## License
 
 MIT. Map data rendered from OpenStreetMap is © OpenStreetMap contributors,
