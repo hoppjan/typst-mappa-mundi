@@ -255,7 +255,27 @@ fn run_render(args: RenderArgs) -> Result<()> {
     };
 
     let zoom_override = if bbox.is_some() { None } else { Some(args.zoom) };
-    let rendered = render_svg(basemap.as_ref(), zoom_override, &spec)?;
+    let mut rendered = render_svg(basemap.as_ref(), zoom_override, &spec)?;
+
+    // Embed the *resolved* viewport (after aspect padding and margin) as an
+    // SVG comment so the Typst package can place overlays without being told
+    // the padded numbers by hand. Embedded in degrees (WGS 84 lon/lat), the
+    // package's own coordinate system.
+    let (west_lon, _) = mercator::unproject(world.min_x, 0.0);
+    let (east_lon, _) = mercator::unproject(world.max_x, 0.0);
+    // World y points down (south): the smallest y is the northern edge.
+    let (_, north_lat) = mercator::unproject(0.0, world.min_y);
+    let (_, south_lat) = mercator::unproject(0.0, world.max_y);
+    let viewport_comment = format!(
+        "<!-- mappa-mundi viewport west={:.6} south={:.6} east={:.6} north={:.6} -->\n",
+        west_lon, south_lat, east_lon, north_lat
+    );
+    let needle = ">\n";
+    if let Some(pos) = rendered.svg.find(needle) {
+        let insert = pos + needle.len();
+        rendered.svg.insert_str(insert, &viewport_comment);
+    }
+    let resolved_bbox = (west_lon, south_lat, east_lon, north_lat);
 
     std::fs::write(&args.out, &rendered.svg)
         .with_context(|| format!("could not write {:?}", args.out))?;
@@ -270,7 +290,7 @@ fn run_render(args: RenderArgs) -> Result<()> {
     );
 
     if args.snippet {
-        print_snippet(&args, bbox, center, &features, width_pt, height_pt);
+        print_snippet(&args, Some(resolved_bbox), &features, width_pt, height_pt);
     }
 
     Ok(())
@@ -282,11 +302,12 @@ fn run_render(args: RenderArgs) -> Result<()> {
 /// Print a Typst snippet for embedding the rendered map, to copy into a
 /// document. `file` is read from the document's own directory (via
 /// `read(...)`) because relative paths inside package code resolve against
-/// the package, not the document.
+/// the package, not the document. The snippet carries the *resolved*
+/// viewport (after the CLI's aspect padding and margin), which the package
+/// also reads from the SVG automatically.
 fn print_snippet(
     args: &RenderArgs,
-    bbox: Option<(f64, f64, f64, f64)>,
-    center: Option<(f64, f64)>,
+    viewport: Option<(f64, f64, f64, f64)>,
     features: &[overlay::OverlayFeature],
     width_pt: f64,
     height_pt: f64,
@@ -302,21 +323,16 @@ fn print_snippet(
         String::from("#figure("),
         String::from("  map("),
     ];
-    if let Some((lat, lon)) = center {
-        lines.push(format!("    center: ({lat}, {lon}),"));
-        lines.push(format!("    zoom: {},", args.zoom));
-    } else if let Some((west, south, east, north)) = bbox {
-        lines.push(format!("    bbox: ({west}, {south}, {east}, {north}),"));
+    if let Some((west, south, east, north)) = viewport {
+        lines.push(format!(
+            "    bbox: ({:.4}, {:.4}, {:.4}, {:.4}),",
+            west, south, east, north
+        ));
     }
     lines.push(format!("    file: read(\"{file}\", encoding: none),"));
     if has_overlay {
         let geo = args.geojson.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join("\", \"");
         lines.push(format!("    geojson: read(\"{geo}\", encoding: none),"));
-        // In center/zoom mode the overlay alignment depends on the pixel size
-        // the CLI assumed from --size/--dpi — pass it through.
-        if center.is_some() {
-            lines.push(format!("    pixel-density: {},", args.dpi));
-        }
     }
     lines.push(format!("    width: {w_cm:.2}cm,"));
     lines.push(format!("    height: {h_cm:.2}cm,"));

@@ -497,6 +497,63 @@
   }
 }
 
+/// Length of the leading run of number characters ("-.0123456789").
+#let _number-end(s) = {
+  let digits = "-.0123456789eE"
+  let n = 0
+  for ch in s.clusters() {
+    if digits.position(ch) == none {
+      break
+    }
+    n += 1
+  }
+  n
+}
+
+
+// ---- Viewport metadata ----
+
+/// The CLI embeds the resolved viewport (after aspect padding and margin)
+/// into every rendered SVG as a comment:
+/// `<!-- mappa-mundi viewport west=… south=… east=… north=… -->`.
+/// This reads it back so `#map` can place overlays without the caller
+/// repeating padded coordinates by hand.
+#let _viewport-from-svg(file) = {
+  if type(file) == type(bytes(())) {
+    let text = str(file)
+    let marker = "mappa-mundi viewport "
+    let pos = text.position(marker)
+    if pos != none {
+      let rest = text.slice(pos + marker.len())
+      let end = rest.position("-->")
+      let body = if end == none { rest } else { rest.slice(0, end) }
+      let value = key => {
+        let k = key + "="
+        let p = body.position(k)
+        if p != none {
+          let tail = body.slice(p + k.len())
+          let e = _number-end(tail)
+          float(tail.slice(0, e))
+        } else {
+          none
+        }
+      }
+      let (west, south, east, north) = (
+        value("west"), value("south"), value("east"), value("north"),
+      )
+      if west != none and south != none and east != none and north != none {
+        (west, south, east, north)
+      } else {
+        none
+      }
+    } else {
+      none
+    }
+  } else {
+    none
+  }
+}
+
 /// Embed a map rendered by the `mappa-mundi` CLI.
 ///
 /// The map is rendered ahead of time as a standalone SVG (vector basemap
@@ -512,9 +569,12 @@
 ///   package (e.g. `@local/mappa-mundi`), pass bytes read from your own
 ///   document so the path resolves against your file, not the package:
 ///   `read("map.svg", encoding: none)`.
-/// - `center`, `zoom` | `bbox`: locate the map — pass the same values you
-///   gave the CLI, so overlays land on the right spot. `center` (lat, lon)
-///   requires `zoom`; `bbox` (west, south, east, north) needs nothing else.
+/// - `center`, `zoom` | `bbox`: locate the map for overlay placement. All
+///   three are optional: the CLI embeds the map's *resolved* viewport (after
+///   aspect padding and margin) into the SVG, and `#map` reads it back
+///   automatically. Pass `center` (lat, lon) + `zoom` or `bbox`
+///   (west, south, east, north) only to override — e.g. when the SVG comes
+///   from another tool.
 /// - `width`, `height`: display size. An absolute `width` is required for
 ///   `geojson`; an `auto` height is derived from the map's aspect ratio.
 /// - `fit`: how the image fills the box — `"contain"` (default), `"cover"`,
@@ -522,10 +582,9 @@
 /// - `alt`: alternative description for assistive technology; only embedded
 ///   in PDF output.
 /// - `pixel-density` (or `pixel-width`/`pixel-height`): the render resolution
-///   in dpi — only needed for `geojson` overlays in `center`/`zoom` mode, and
-///   only there: it must match the `--dpi` the CLI rendered with (SVGs are
-///   vector, but the viewport extent at a given zoom depends on the pixel
-///   size the CLI assumed).
+///   in dpi — only needed for `geojson` overlays in explicit `center`/`zoom`
+///   mode, and only there: it must match the `--dpi` the CLI rendered with.
+///   When the viewport is read from the SVG (the default), it is not used.
 /// - `geojson`: GeoJSON data drawn on the tiles (RFC 7946). Pass raw bytes
 ///   read from your own document — `read("data.geojson", encoding: none)` —
 ///   or already decoded data. Every geometry type is supported (Point,
@@ -584,6 +643,10 @@
     let (box-w, box-h) = _resolve-box-size(width, height, file, fit, alt)
     // The viewport longitude window the map image shows, plus a locate
     // function mapping (lat, lon) to fractional canvas coordinates.
+    // Prefer an explicit `center`/`bbox`; otherwise read the viewport the
+    // CLI embedded in the SVG (it is the *resolved* one — aspect padding
+    // and margin included — so overlays line up exactly).
+    let embedded = _viewport-from-svg(file)
     let (v-west, v-east, locate) = if center != none {
       let (clat, clon) = center
       // In center/zoom mode the viewport extent depends on the pixel size
@@ -606,6 +669,13 @@
       )
     } else if bbox != none {
       let (west, south, east, north) = bbox
+      (
+        west,
+        east,
+        (lat, lon) => _frac-bbox(lat, lon, west, south, east, north),
+      )
+    } else if embedded != none {
+      let (west, south, east, north) = embedded
       (
         west,
         east,

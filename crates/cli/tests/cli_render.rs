@@ -55,11 +55,12 @@ fn render_with_basemap_and_snippet() {
     // Basemap layers from the fixture.
     assert!(text.contains("#efefef"), "landcover");
     roxmltree::Document::parse(&text).expect("valid XML");
-    // Snippet references the package and reads the file from the document.
+    // Snippet references the package and reads the file from the document;
+    // it carries the resolved viewport (in degrees) for overlay placement.
     assert!(stdout.contains("@local/mappa-mundi:0.1.0"), "{stdout}");
     assert!(stdout.contains("read("), "{stdout}");
-    assert!(stdout.contains("center: (53.87, 10.688)"), "{stdout}");
-    assert!(stdout.contains("zoom: 14"), "{stdout}");
+    assert!(stdout.contains("bbox: (10.6"), "{stdout}");
+    assert!(stdout.contains("53.8"), "{stdout}");
     let _ = std::fs::remove_file(&svg);
 }
 

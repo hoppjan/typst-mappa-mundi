@@ -145,27 +145,25 @@ renders correctly in both the baked SVG and the Typst overlay.
 ### Baked vs. Typst-drawn overlays
 
 - **Baked (default)**: the CLI draws the overlays into the SVG. One
-  self-contained file; the Typst side needs nothing but the location
-  (`bbox`/`center`+`zoom`) you passed the CLI.
+  self-contained file; the Typst side needs nothing but `file`.
 - **`--overlay-typst`**: the CLI skips baking; the `#map(...)` package draws
   the overlays as vector curves after embedding. Styling stays editable from
-  Typst, and the SVG stays overlay-free. Requires passing the same
-  `--bbox`/`--center`+`--zoom` (and, for `center`/`zoom` mode, a matching
-  `pixel-density`) to the package.
+  Typst. The package reads the map's resolved viewport from the SVG
+  automatically, so no `bbox`/`center` is needed — pass one only to override.
 
 ### Typst reference
 
 | Parameter | Default | Description |
 |---|---|---|
 | `file` | — | The rendered SVG: a path or raw bytes. With the package, pass bytes read from your document: `read("map.svg", encoding: none)`. |
-| `center` | `none` | Map center as `(lat, lon)`; requires `zoom`. |
-| `zoom` | `14` | Zoom level; must match the CLI's `--zoom` in `center` mode. |
-| `bbox` | `none` | Bounding box `(west, south, east, north)`. |
+| `center` | `none` | Map center as `(lat, lon)`; requires `zoom`. Optional — the SVG carries its resolved viewport. |
+| `zoom` | `14` | Zoom level; only used with `center`. |
+| `bbox` | `none` | Bounding box `(west, south, east, north)`; optional — the SVG carries its resolved viewport. |
 | `width` | `100%` | Display width (an absolute length is required for `geojson`). |
 | `height` | `auto` | Display height; derived from the map's aspect ratio when `auto`. |
 | `fit` | `"contain"` | How the image fills the box: `"contain"`, `"cover"`, or `"stretch"`. |
 | `alt` | `none` | Alternative description for assistive technology; only embedded in PDF output. |
-| `pixel-density` | `192` | Render resolution in dpi — only needed for `geojson` overlays in `center`/`zoom` mode, and must match the CLI's `--dpi`. |
+| `pixel-density` | `192` | Render resolution in dpi — only needed for `geojson` overlays with an explicit `center`; must match the CLI's `--dpi`. Unused when the viewport is read from the SVG (the default). |
 | `pixel-width` / `pixel-height` | `auto` | Render resolution in pixels, instead of `pixel-density`. |
 | `geojson` | `none` | GeoJSON data (RFC 7946): raw bytes (`read("data.geojson", encoding: none)`) or decoded data. |
 | `geojson-stroke` | `rgb("#2660a4")` | Default stroke color for lines and polygon outlines. |
@@ -208,7 +206,9 @@ Rendering OSM data requires attribution; the map shows
 The `gallery/` directory contains standalone examples. Each example is a
 Typst source (`<name>.typ`, which documents the exact `mappa-mundi render`
 command used to produce its map) and the compiled output as PNG
-(`<name>.png`); source maps live in `gallery/maps/`.
+(`<name>.png`); source maps live in `gallery/maps/`. The overlay example
+shows bus line 1 (Stadtwerke Lübeck Mobil, from OpenStreetMap) and the three
+historic parts of Lübeck's old town island.
 
 | [Simple example](gallery/luebeck.typ) | [Baked GeoJSON overlay](gallery/luebeck-geojson.typ) | [Typst-drawn overlay](gallery/luebeck-overlay-typst.typ) |
 |---|---|---|
