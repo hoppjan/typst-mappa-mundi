@@ -7,8 +7,7 @@
 //!
 //! Credits: the original implementation was written by
 //! [Importantus](https://github.com/Importantus) with the help of Claude
-//! (Anthropic AI) for the [laufzettel](https://github.com/hoppjan/laufzettel)
-//! project; this copy carries it into mappa-mundi.
+//! (Anthropic AI); this copy carries it into mappa-mundi.
 
 use anyhow::{Context, Result, bail};
 use fast_hilbert::xy2h;
