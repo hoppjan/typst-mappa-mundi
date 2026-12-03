@@ -119,13 +119,16 @@ pub fn render(
     to_screen: &dyn Fn((f64, f64)) -> (f64, f64),
 ) -> Result<BasemapRender> {
     // Zoom selection: highest zoom <= min(maxzoom, 15) that covers the
-    // viewport with <= 24 tiles (at least min_zoom).
+    // viewport with <= 128 tiles (at least min_zoom). The budget is generous:
+    // Protomaps' low-zoom water is aggressively generalized, which can flood
+    // land between river meanders — a higher zoom renders it correctly, and
+    // the tiles come from a local extract.
     let z_cap = basemap.max_zoom().min(15).max(basemap.min_zoom());
     let mut zoom = basemap.min_zoom();
     let mut best_count = u32::MAX;
     for z in (basemap.min_zoom()..=z_cap).rev() {
         let count = tile_count(viewport, z);
-        if count <= 24 {
+        if count <= 128 {
             zoom = z;
             best_count = count;
             break;
@@ -142,10 +145,17 @@ pub fn render(
     let (tx0, ty0, tx1, ty1) = tile_range(viewport, zoom);
     let scale = 2f64.powi(zoom as i32);
     let mut any_tiles = false;
-    // Collect layer results separately, then emit in fixed draw order.
-    let mut fills: Vec<(String, u8)> = Vec::new();
-    let mut lines: Vec<LineDraw> = Vec::new();
-    let mut labels: Vec<Label> = Vec::new();
+    // Each tile's content is emitted as its own SVG group, clipped to the
+    // tile's screen rectangle: MVT encoders clip geometry with a buffer that
+    // extends past the tile edge, so without the clip every tile's overflow
+    // paints over its neighbors (water gains fringes, land hides rivers).
+    let mut defs = String::new();
+    let mut body = String::new();
+    // Label dedupe across tiles (the same feature may appear in two) and the
+    // global roads/places caps.
+    let mut seen_labels: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut roads_seen = 0usize;
+    let mut places_seen = 0usize;
 
     for ty in ty0..=ty1 {
         for tx in tx0..=tx1 {
@@ -153,6 +163,12 @@ pub fn render(
                 continue;
             };
             let layers = mvt::decode(&tile)?;
+            any_tiles = true;
+            // Tile-local draw lists, sorted within the tile.
+            let mut fills: Vec<(String, u8)> = Vec::new();
+            let mut lines: Vec<LineDraw> = Vec::new();
+            let mut labels: Vec<Label> = Vec::new();
+
             for layer in &layers {
                 for feature in &layer.features {
                     let props =
@@ -212,23 +228,18 @@ pub fn render(
                         continue;
                     }
                     match layer.name.as_str() {
-                        "water" => {
-                            // Water FIRST: OSM styles draw landcover/landuse/
-                            // buildings over it, so water polygons that
-                            // enclose land (e.g. a river looping around an
-                            // island) don't flood the land.
-                            fills.push((poly_svg(&paths, to_screen, &style.water_fill), 0));
-                        }
                         "landcover" | "park" | "area" => {
+                            // OSM carto layer order: landcover (which there
+                            // includes residential landuse) first.
                             fills.push((
                                 poly_svg(&paths, to_screen, &style.landcover_fill),
-                                1,
+                                0,
                             ));
                         }
                         "landuse" => {
                             fills.push((
                                 poly_svg(&paths, to_screen, &style.landuse_fill),
-                                1,
+                                0,
                             ));
                         }
                         "waterway" => {
@@ -242,6 +253,14 @@ pub fn render(
                                 ),
                                 width: style.water_line_width,
                             });
+                        }
+                        "water" => {
+                            // Water areas ABOVE landcover (OSM carto draws
+                            // them after the landcover layers), so rivers
+                            // cut through built-up areas — safe since the
+                            // per-tile clip removes the buffer overflow
+                            // that used to flood the land.
+                            fills.push((poly_svg(&paths, to_screen, &style.water_fill), 1));
                         }
                         "buildings" | "building" => {
                             fills.push((
@@ -299,49 +318,67 @@ pub fn render(
                     }
                 }
             }
-            any_tiles = true;
+
+            // Emit this tile as a clipped group.
+            fills.sort_by_key(|(_, order)| *order);
+            lines.sort_by_key(|l| (l.width * 1000.0) as u32);
+            let mut tile_svg = String::new();
+            for (path, _) in &fills {
+                tile_svg.push_str(path);
+                tile_svg.push('\n');
+            }
+            for l in &lines {
+                tile_svg.push_str(&l.svg);
+                tile_svg.push('\n');
+            }
+            labels.sort_by(|a, b| (b.priority, a.text.clone()).cmp(&(a.priority, b.text.clone())));
+            for label in &labels {
+                // Global dedupe: the same feature clipped into two tiles
+                // must not be labeled twice.
+                if !seen_labels.insert(label.text.clone()) {
+                    continue;
+                }
+                match label.kind {
+                    LabelKind::Road => {
+                        if roads_seen >= style.labels.max_roads {
+                            continue;
+                        }
+                        roads_seen += 1;
+                    }
+                    LabelKind::Place => {
+                        if places_seen >= style.labels.max_places {
+                            continue;
+                        }
+                        places_seen += 1;
+                    }
+                }
+                tile_svg.push_str(&label.render(&style.labels));
+            }
+
+            defs.push_str(&format!(
+                "<clipPath id=\"tile{}x{}\"><rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\"/></clipPath>",
+                tx, ty,
+                to_screen((tx as f64 / scale, ty as f64 / scale)).0,
+                to_screen((tx as f64 / scale, ty as f64 / scale)).1,
+                (to_screen(((tx + 1) as f64 / scale, ty as f64 / scale)).0
+                    - to_screen((tx as f64 / scale, ty as f64 / scale)).0)
+                .abs(),
+                (to_screen((tx as f64 / scale, (ty + 1) as f64 / scale)).1
+                    - to_screen((tx as f64 / scale, ty as f64 / scale)).1)
+                .abs(),
+            ));
+            body.push_str(&format!(
+                "<g clip-path=\"url(#tile{}x{})\">\n{}</g>\n",
+                tx, ty, tile_svg
+            ));
         }
     }
 
-    // Fills in fixed order: water first, then land over it, then buildings.
-    fills.sort_by_key(|(_, order)| *order);
-    // Lines thin before thick.
-    lines.sort_by_key(|l| (l.width * 1000.0) as u32);
-
+    // Labels: caps on roads/places handled during emission above via the
+    // style counters (see labels.max-roads / max-places).
     let mut svg = String::new();
-    for (path, _) in &fills {
-        svg.push_str(path);
-        svg.push('\n');
-    }
-    for l in &lines {
-        svg.push_str(&l.svg);
-        svg.push('\n');
-    }
-    // Labels: dedupe by text, sort by (priority, text), cap roads at
-    // labels.max-roads and places at labels.max-places.
-    labels.sort_by(|a, b| (b.priority, a.text.clone()).cmp(&(a.priority, b.text.clone())));
-    labels.dedup_by(|a, b| a.text == b.text);
-    let mut roads = 0;
-    let mut places = 0;
-    let mut label_svg = String::new();
-    for label in &labels {
-        match label.kind {
-            LabelKind::Road => {
-                if roads >= style.labels.max_roads {
-                    continue;
-                }
-                roads += 1;
-            }
-            LabelKind::Place => {
-                if places >= style.labels.max_places {
-                    continue;
-                }
-                places += 1;
-            }
-        }
-        label_svg.push_str(&label.render(&style.labels));
-    }
-    svg.push_str(&label_svg);
+    svg.push_str(&format!("<defs>{defs}</defs>\n"));
+    svg.push_str(&body);
 
     Ok(BasemapRender {
         svg,
@@ -403,7 +440,7 @@ impl Label {
     }
 }
 
-fn tile_range(r: WorldRect, z: u8) -> (u32, u32, u32, u32) {
+pub fn tile_range(r: WorldRect, z: u8) -> (u32, u32, u32, u32) {
     let n = 2f64.powi(z as i32);
     let clamp = |v: f64| (v.floor().max(0.0).min(n - 1.0) as u32).min(n as u32 - 1);
     (
@@ -414,7 +451,7 @@ fn tile_range(r: WorldRect, z: u8) -> (u32, u32, u32, u32) {
     )
 }
 
-fn tile_count(r: WorldRect, z: u8) -> u32 {
+pub fn tile_count(r: WorldRect, z: u8) -> u32 {
     let (x0, y0, x1, y1) = tile_range(r, z);
     (x1 - x0 + 1) * (y1 - y0 + 1)
 }
@@ -559,7 +596,9 @@ mod tests {
         );
         let res = render(&bm, &style, rect, None, &|p| (p.0 * 1000.0, p.1 * 1000.0)).unwrap();
         assert!(!res.any_tiles);
-        assert!(res.svg.trim().is_empty());
+        // Only the <defs> (empty) remains — no tile groups, no fills.
+        assert!(res.svg.contains("<defs></defs>"));
+        assert!(!res.svg.contains("<path d="));
     }
 
     #[test]

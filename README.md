@@ -144,7 +144,8 @@ The built-in default theme is a **light-mode style in the look of
 OpenStreetMap's standard map** (openstreetmap-carto palette): beige land
 `#f2efe9`, OSM water blue `#aad3df`, building beige, green vegetation,
 salmon motorways, white residential streets, and subtle footway dashes.
-Tiles are auto-selected (at most 24 per map, zoom auto-chosen, or pinned by
+Tiles are auto-selected (at most 128 per map, zoom auto-chosen for detail —
+a higher zoom renders water and streets more accurately — or pinned by
 `--zoom` with `--center`), and road/place labels are deduplicated and capped.
 
 A custom theme replaces any subset of the default:
