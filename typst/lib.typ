@@ -1,1 +1,1 @@
-#import "map.typ": map, pixel-size
+#import "map.typ": map
