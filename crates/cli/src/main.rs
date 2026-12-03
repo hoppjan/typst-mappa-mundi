@@ -4,11 +4,11 @@
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use mappa_core::{
-    basemap::{Basemap, WorldRect},
+    basemap::Basemap,
     geojson as overlay,
-    mercator,
     style::Style,
     svg::{MapSpec, Overlay, render as render_svg},
+    viewport,
 };
 use std::path::PathBuf;
 
@@ -156,24 +156,6 @@ fn parse_bbox(s: &str) -> Result<(f64, f64, f64, f64)> {
     Ok((west, south, east, north))
 }
 
-/// Pads a world rectangle to the given aspect ratio (width/height).
-fn pad_to_aspect(rect: WorldRect, aspect: f64) -> WorldRect {
-    let dx = (rect.max_x - rect.min_x).max(1e-12);
-    let dy = (rect.max_y - rect.min_y).max(1e-12);
-    let (mut nx, mut ny) = (dx, dy);
-    if dx / dy < aspect {
-        nx = dy * aspect;
-    } else if dx / dy > aspect {
-        ny = dx / aspect;
-    }
-    WorldRect {
-        min_x: rect.min_x - (nx - dx) / 2.0,
-        max_x: rect.max_x + (nx - dx) / 2.0,
-        min_y: rect.min_y - (ny - dy) / 2.0,
-        max_y: rect.max_y + (ny - dy) / 2.0,
-    }
-}
-
 fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.command {
@@ -212,21 +194,18 @@ fn run_render(args: RenderArgs) -> Result<()> {
     }
 
     // Viewport in normalized world coordinates.
-    let aspect = width_pt / height_pt;
     let world = if let Some((lat, lon)) = center {
-        // At zoom z the world is 256 * 2^z "pixels" across; the viewport's
-        // pixel extent converts directly into normalized world units.
-        let (cx, cy) = mercator::project(lon, lat);
-        let world_px = 256.0 * 2f64.powi(args.zoom as i32);
-        // width_pt/height_pt are the same pixel counts divided by dpi*72.
-        let dx = width_pt / 72.0 * args.dpi as f64 / world_px;
-        let dy = height_pt / 72.0 * args.dpi as f64 / world_px;
-        WorldRect { min_x: cx - dx / 2.0, max_x: cx + dx / 2.0, min_y: cy - dy / 2.0, max_y: cy + dy / 2.0 }
+        viewport::from_center_zoom(
+            (lat, lon),
+            args.zoom,
+            args.dpi as f64,
+            width_pt,
+            Some(height_pt),
+        )
+        .world
     } else if let Some((west, south, east, north)) = bbox {
-        let (x0, y0) = mercator::project(west, north);
-        let (x1, y1) = mercator::project(east, south);
-        pad_to_aspect(WorldRect { min_x: x0, max_x: x1, min_y: y0, max_y: y1 }, aspect)
-            .expanded(0.10)
+        viewport::from_bbox((west, south, east, north), width_pt, Some(height_pt), viewport::DEFAULT_MARGIN)
+            .world
     } else {
         unreachable!("validated above")
     };
@@ -255,27 +234,8 @@ fn run_render(args: RenderArgs) -> Result<()> {
     };
 
     let zoom_override = if bbox.is_some() { None } else { Some(args.zoom) };
-    let mut rendered = render_svg(basemap.as_ref(), zoom_override, &spec)?;
-
-    // Embed the *resolved* viewport (after aspect padding and margin) as an
-    // SVG comment so the Typst package can place overlays without being told
-    // the padded numbers by hand. Embedded in degrees (WGS 84 lon/lat), the
-    // package's own coordinate system.
-    let (west_lon, _) = mercator::unproject(world.min_x, 0.0);
-    let (east_lon, _) = mercator::unproject(world.max_x, 0.0);
-    // World y points down (south): the smallest y is the northern edge.
-    let (_, north_lat) = mercator::unproject(0.0, world.min_y);
-    let (_, south_lat) = mercator::unproject(0.0, world.max_y);
-    let viewport_comment = format!(
-        "<!-- mappa-mundi viewport west={:.6} south={:.6} east={:.6} north={:.6} -->\n",
-        west_lon, south_lat, east_lon, north_lat
-    );
-    let needle = ">\n";
-    if let Some(pos) = rendered.svg.find(needle) {
-        let insert = pos + needle.len();
-        rendered.svg.insert_str(insert, &viewport_comment);
-    }
-    let resolved_bbox = (west_lon, south_lat, east_lon, north_lat);
+    let rendered = render_svg(basemap.as_ref(), zoom_override, &spec)?;
+    let resolved_bbox = rendered.viewport;
 
     std::fs::write(&args.out, &rendered.svg)
         .with_context(|| format!("could not write {:?}", args.out))?;

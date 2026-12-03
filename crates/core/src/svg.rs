@@ -39,6 +39,9 @@ pub struct MapRender {
     pub zoom: u8,
     /// Whether at least one basemap tile had data.
     pub any_tiles: bool,
+    /// The resolved viewport in degrees (west, south, east, north) — the
+    /// same values embedded as a comment in the SVG.
+    pub viewport: (f64, f64, f64, f64),
 }
 
 /// Renders the complete map SVG.
@@ -77,6 +80,14 @@ pub fn render(
         "<rect x=\"0\" y=\"0\" width=\"{width_pt:.2}\" height=\"{height_pt:.2}\" fill=\"{}\"/>",
         style.background
     );
+
+    // The resolved viewport in degrees (WGS 84 lon/lat) — the coordinate
+    // system the Typst package uses to place overlays; embedded as a
+    // comment in the SVG below.
+    let west_lon = world.min_x * 360.0 - 180.0;
+    let east_lon = world.max_x * 360.0 - 180.0;
+    let north_lat = mercator::unproject(0.0, world.min_y).1;
+    let south_lat = mercator::unproject(0.0, world.max_y).1;
 
     // Basemap.
     let (zoom, any_tiles) = match basemap {
@@ -141,12 +152,17 @@ pub fn render(
     body.push_str(&furniture);
 
     let svg = format!(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width_pt:.2}\" height=\"{height_pt:.2}\" viewBox=\"0 0 {width_pt:.2} {height_pt:.2}\">\n{body}</svg>\n"
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- mappa-mundi viewport west={w:.6} south={s:.6} east={e:.6} north={n:.6} -->\n<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width_pt:.2}\" height=\"{height_pt:.2}\" viewBox=\"0 0 {width_pt:.2} {height_pt:.2}\">\n{body}</svg>\n",
+        w = west_lon,
+        s = south_lat,
+        e = east_lon,
+        n = north_lat,
     );
     Ok(MapRender {
         svg,
         zoom,
         any_tiles,
+        viewport: (west_lon, south_lat, east_lon, north_lat),
     })
 }
 

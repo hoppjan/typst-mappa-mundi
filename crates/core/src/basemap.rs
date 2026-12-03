@@ -23,6 +23,15 @@ impl Basemap {
         })
     }
 
+    /// Opens an in-memory extract (used by the WASM plugin, which receives
+    /// the archive as bytes).
+    pub fn from_bytes(data: Vec<u8>) -> Result<Self> {
+        Ok(Self {
+            archive: PmtilesArchive::from_bytes(data)?,
+            cache: RefCell::new(HashMap::new()),
+        })
+    }
+
     pub fn min_zoom(&self) -> u8 {
         self.archive.min_zoom
     }
@@ -42,7 +51,7 @@ impl Basemap {
 }
 
 /// Rectangle in world coordinates (normalized, y pointing down).
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WorldRect {
     pub min_x: f64,
     pub min_y: f64,

@@ -51,6 +51,36 @@ cargo install --git https://github.com/hoppjan/typst-mappa-mundi
 )
 ```
 
+### Pure-Typst rendering (WASM plugin)
+
+You don't need the CLI at all: the package bundles a WASM plugin
+(`mappa-plugin`, compiled from `mappa-core` to `wasm32`) that renders the
+basemap **at compile time** from a local PMTiles extract:
+
+```typst
+#import "@local/mappa-mundi:0.1.0": map
+
+#map(
+  source: read("region.pmtiles", encoding: none),  // local extract
+  bbox: (10.662, 53.848, 10.712, 53.880),
+  width: 10cm,
+  height: 6.25cm,
+  geojson: read("overlay.geojson", encoding: none),
+)
+```
+
+- Deterministic and fully offline — no tile fetching, ever.
+- The map re-renders on every `typst compile`; keep the extract small
+  (a city or district cut) so compiles stay fast.
+- Overlays are always drawn as vector curves by the package in this mode.
+- `style-toml: read("themes/grayscale-print.toml", encoding: none)` switches
+  the basemap theme; `attribution` overrides the map's attribution line.
+- When `width` is relative (e.g. `100%`), the render uses a 10 cm reference
+  for stroke proportions; prefer an absolute `width`.
+
+Build the plugin with `just plugin` (needs the `wasm32-unknown-unknown`
+Rust target); the compiled `typst/mappa.wasm` ships with the package.
+
 ### CLI reference
 
 ```sh
@@ -164,6 +194,9 @@ renders correctly in both the baked SVG and the Typst overlay.
 | Parameter | Default | Description |
 |---|---|---|
 | `file` | — | The rendered SVG: a path or raw bytes. With the package, pass bytes read from your document: `read("map.svg", encoding: none)`. |
+| `source` | `none` | Raw bytes of a `.pmtiles` extract; renders at compile time via the bundled WASM plugin (no CLI needed). Mutually exclusive with `file`. |
+| `style-toml` | `none` | Theme TOML (bytes or string) for `source` mode. |
+| `attribution` | `© OpenStreetMap contributors, ODbL` | Map attribution line for `source` mode. |
 | `center` | `none` | Map center as `(lat, lon)`; requires `zoom`. Optional — the SVG carries its resolved viewport. |
 | `zoom` | `14` | Zoom level; only used with `center`. |
 | `bbox` | `none` | Bounding box `(west, south, east, north)`; optional — the SVG carries its resolved viewport. |
@@ -218,9 +251,9 @@ command used to produce its map) and the compiled output as PNG
 shows bus line 1 (Stadtwerke Lübeck Mobil, from OpenStreetMap) and the three
 historic parts of Lübeck's old town island.
 
-| [Simple example](gallery/luebeck.typ) | [Baked GeoJSON overlay](gallery/luebeck-geojson.typ) | [Typst-drawn overlay](gallery/luebeck-overlay-typst.typ) |
-|---|---|---|
-| ![Lübeck basemap](gallery/luebeck.png) | ![Lübeck with baked overlay](gallery/luebeck-geojson.png) | ![Lübeck with Typst-drawn overlay](gallery/luebeck-overlay-typst.png) |
+| [Simple example](gallery/luebeck.typ) | [Baked GeoJSON overlay](gallery/luebeck-geojson.typ) | [Typst-drawn overlay](gallery/luebeck-overlay-typst.typ) | [Compile-time WASM render](gallery/luebeck-wasm.typ) |
+|---|---|---|---|
+| ![Lübeck basemap](gallery/luebeck.png) | ![Lübeck with baked overlay](gallery/luebeck-geojson.png) | ![Lübeck with Typst-drawn overlay](gallery/luebeck-overlay-typst.png) | ![Lübeck rendered by the WASM plugin](gallery/luebeck-wasm.png) |
 
 ## Development
 

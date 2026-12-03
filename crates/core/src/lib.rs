@@ -13,6 +13,7 @@ pub mod mvt;
 pub mod pmtiles;
 pub mod style;
 pub mod svg;
+pub mod viewport;
 
 use std::fmt::Display;
 

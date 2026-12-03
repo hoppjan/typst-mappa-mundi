@@ -554,7 +554,44 @@
   }
 }
 
-/// Embed a map rendered by the `mappa-mundi` CLI.
+/// Render a basemap at compile time via the bundled WASM plugin: the
+/// extract is a local file read by the document, the result is an SVG with
+/// its resolved viewport embedded (which the overlay machinery reads back).
+/// Requires `width` to be an absolute length (or falls back to a 10 cm
+/// reference for stroke proportions when it is relative); `height: auto`
+/// lets the renderer derive the height from the viewport's own aspect.
+#let _render-wasm(source, center, zoom, bbox, width, height, pixel-density, style-toml, attribution) = {
+  let h-pt = if height == auto { none } else { height / 1pt }
+  let (w-pt, h-pt) = if type(width) == type(1pt) {
+    (width / 1pt, h-pt)
+  } else {
+    // Relative display width: render at a 10 cm reference; the SVG scales
+    // to the box losslessly, only the stroke proportions are fixed here.
+    (283.46, h-pt)
+  }
+  let density = if pixel-density == auto { default-density } else { pixel-density }
+  assert(
+    density != none and type(density) == type(1) and density > 0,
+    message: "map: `pixel-density` must be a positive number",
+  )
+  let cfg = (
+    width_pt: w-pt,
+    height_pt: h-pt,
+    bbox: bbox,
+    center: center,
+    zoom: zoom,
+    density: density,
+    style_toml: if style-toml == none { none } else { str(style-toml) },
+    attribution: attribution,
+  )
+  // The plugin path resolves against the package, so the .wasm ships with
+  // it (typst/mappa.wasm).
+  let p = plugin("mappa.wasm")
+  p.render(source, bytes(json.encode(cfg)))
+}
+
+/// Embed a map rendered by the `mappa-mundi` CLI **or rendered at compile
+/// time by the bundled WASM plugin**.
 ///
 /// The map is rendered ahead of time as a standalone SVG (vector basemap
 /// from a PMTiles extract, optionally with baked-in GeoJSON overlays):
@@ -562,6 +599,24 @@
 /// ```sh
 /// mappa-mundi render --pmtiles region.pmtiles --bbox 13.35,52.49,13.45,52.53 -o map.svg
 /// ```
+///
+/// Alternatively, pass `source` instead of `file` and the bundled WASM
+/// plugin renders the basemap **at compile time** — no CLI run needed:
+///
+/// ```typst
+/// #map(
+///   source: read("region.pmtiles", encoding: none),
+///   bbox: (13.35, 52.49, 13.45, 52.53),
+///   width: 10cm,
+///   geojson: read("overlay.geojson", encoding: none),
+/// )
+/// ```
+///
+/// `source` mode re-renders on every compile (deterministic and offline);
+/// the extract should be a reasonably small cut (a city, a district). The
+/// overlays are always drawn as vector curves by this package in that mode.
+/// `style-toml` (raw bytes of a theme file, or a string) and `attribution`
+/// control the basemap rendering.
 ///
 /// Parameters:
 ///
@@ -615,6 +670,7 @@
 /// This function only lays the resulting image out; it does not render.
 #let map(
   file: none,
+  source: none,
   center: none,
   zoom: 14,
   bbox: none,
@@ -631,85 +687,100 @@
   geojson-fill: none,
   geojson-point-color: red,
   geojson-point-size: 12pt,
+  style-toml: none,
+  attribution: "© OpenStreetMap contributors, ODbL",
 ) = {
   assert(
-    file != none,
-    message: "map: `file` is required (path to an SVG produced by `mappa-mundi render`)",
+    file != none or source != none,
+    message: "map: `file` (rendered SVG) or `source` (.pmtiles bytes for compile-time rendering) is required",
   )
+  assert(
+    file == none or source == none,
+    message: "map: `file` and `source` are mutually exclusive",
+  )
+  let data = if source != none {
+    _render-wasm(source, center, zoom, bbox, width, height, pixel-density, style-toml, attribution)
+  } else {
+    file
+  }
 
   if geojson == none {
-    image(file, width: width, height: height, fit: fit, alt: alt)
+    image(data, width: width, height: height, fit: fit, alt: alt)
   } else {
-    let (box-w, box-h) = _resolve-box-size(width, height, file, fit, alt)
-    // The viewport longitude window the map image shows, plus a locate
-    // function mapping (lat, lon) to fractional canvas coordinates.
-    // Prefer an explicit `center`/`bbox`; otherwise read the viewport the
-    // CLI embedded in the SVG (it is the *resolved* one — aspect padding
-    // and margin included — so overlays line up exactly).
-    let embedded = _viewport-from-svg(file)
-    let (v-west, v-east, locate) = if center != none {
-      let (clat, clon) = center
-      // In center/zoom mode the viewport extent depends on the pixel size
-      // the CLI assumed (viewBox pt at dpi) — hence pixel-size here.
-      let res = pixel-size(
-        width: box-w,
-        height: box-h,
-        pixel-density: pixel-density,
-        pixel-width: pixel-width,
-        pixel-height: pixel-height,
+    // The whole branch runs in a context: with `height: auto` the overlay
+    // box height is measured from the map image itself.
+    context {
+      let (box-w, box-h) = _resolve-box-size(width, height, data, fit, alt)
+      // The viewport longitude window the map image shows, plus a locate
+      // function mapping (lat, lon) to fractional canvas coordinates.
+      // Prefer an explicit `center`/`bbox`; otherwise read the viewport the
+      // CLI embedded in the SVG (it is the *resolved* one — aspect padding
+      // and margin included — so overlays line up exactly).
+      let embedded = _viewport-from-svg(data)
+      let (v-west, v-east, locate) = if center != none {
+        let (clat, clon) = center
+        // In center/zoom mode the viewport extent depends on the pixel size
+        // the CLI assumed (viewBox pt at dpi) — hence pixel-size here.
+        let res = pixel-size(
+          width: box-w,
+          height: box-h,
+          pixel-density: pixel-density,
+          pixel-width: pixel-width,
+          pixel-height: pixel-height,
+        )
+        let world = 256 * calc.pow(2, zoom)
+        let cx = _lon-to-world-x(clon, world)
+        let half = res.width-px / 2 / world
+        let half-deg = half * 360
+        (
+          clon - half-deg,
+          clon + half-deg,
+          (lat, lon) => _frac-center(lat, lon, clat, clon, zoom, res.width-px, res.height-px),
+        )
+      } else if bbox != none {
+        let (west, south, east, north) = bbox
+        (
+          west,
+          east,
+          (lat, lon) => _frac-bbox(lat, lon, west, south, east, north),
+        )
+      } else if embedded != none {
+        let (west, south, east, north) = embedded
+        (
+          west,
+          east,
+          (lat, lon) => _frac-bbox(lat, lon, west, south, east, north),
+        )
+      } else {
+        (none, none, none)
+      }
+      assert(
+        locate != none,
+        message: "map: `geojson` requires `center` (with `zoom`) or `bbox`",
       )
-      let world = 256 * calc.pow(2, zoom)
-      let cx = _lon-to-world-x(clon, world)
-      let half = res.width-px / 2 / world
-      let half-deg = half * 360
-      (
-        clon - half-deg,
-        clon + half-deg,
-        (lat, lon) => _frac-center(lat, lon, clat, clon, zoom, res.width-px, res.height-px),
-      )
-    } else if bbox != none {
-      let (west, south, east, north) = bbox
-      (
-        west,
-        east,
-        (lat, lon) => _frac-bbox(lat, lon, west, south, east, north),
-      )
-    } else if embedded != none {
-      let (west, south, east, north) = embedded
-      (
-        west,
-        east,
-        (lat, lon) => _frac-bbox(lat, lon, west, south, east, north),
-      )
-    } else {
-      (none, none, none)
+      // Placed content is drawn beneath flow content in this Typst build, so
+      // the image must share the placed layer with the overlays; clipping
+      // keeps out-of-viewport GeoJSON copies from spilling outside the map.
+      box(width: box-w, height: box-h, clip: true)[
+        #place(
+          dx: 0%,
+          dy: 0%,
+          image(data, width: box-w, height: box-h, fit: fit, alt: alt),
+        )
+        #_overlay(
+          geojson,
+          locate,
+          v-west,
+          v-east,
+          box-w,
+          box-h,
+          geojson-stroke,
+          geojson-stroke-width,
+          geojson-fill,
+          geojson-point-color,
+          geojson-point-size,
+        )
+      ]
     }
-    assert(
-      locate != none,
-      message: "map: `geojson` requires `center` (with `zoom`) or `bbox`",
-    )
-    // Placed content is drawn beneath flow content in this Typst build, so
-    // the image must share the placed layer with the overlays; clipping
-    // keeps out-of-viewport GeoJSON copies from spilling outside the map.
-    box(width: box-w, height: box-h, clip: true)[
-      #place(
-        dx: 0%,
-        dy: 0%,
-        image(file, width: box-w, height: box-h, fit: fit, alt: alt),
-      )
-      #_overlay(
-        geojson,
-        locate,
-        v-west,
-        v-east,
-        box-w,
-        box-h,
-        geojson-stroke,
-        geojson-stroke-width,
-        geojson-fill,
-        geojson-point-color,
-        geojson-point-size,
-      )
-    ]
   }
 }
