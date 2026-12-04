@@ -393,6 +393,7 @@
   v-east,
   box-w,
   box-h,
+  override-properties,
   stroke,
   stroke-width,
   fill,
@@ -406,7 +407,10 @@
     point-color: point-color,
     point-size: point-size,
   )
+  // Per-feature properties win over the geojson-* defaults — unless the
+  // caller asked for a global restyle.
   for (geom, props) in _geojson-geometries(_geojson-decode(data)) {
+    let props = if override-properties { none } else { props }
     let t = geom.at("type", default: "")
     let c = geom.at("coordinates", default: none)
     if c == none or c.len() == 0 {
@@ -654,7 +658,10 @@
 /// - Per-feature styling comes from each Feature's `properties`
 ///   (simplestyle-compatible): `stroke`, `stroke-width`, `fill`,
 ///   `stroke-opacity`, `fill-opacity`, `marker-color`, `marker-size`, falling
-///   back to the global `geojson-*` settings below.
+///   back to the global `geojson-*` settings below. Per-feature properties
+///   win over the global defaults; set `geojson-override-properties: true`
+///   to flip that and restyle every feature through the `geojson-*`
+///   parameters (e.g. for third-party GeoJSON you cannot edit).
 /// - `geojson-stroke` (color), `geojson-stroke-width` (length), `geojson-fill`:
 ///   default stroke color/width for GeoJSON lines and polygon outlines, and
 ///   default fill for polygon interiors (`none` by default, so the map stays
@@ -693,6 +700,7 @@
   pixel-width: auto,
   pixel-height: auto,
   geojson: none,
+  geojson-override-properties: false,
   geojson-stroke: default-geojson-stroke,
   geojson-stroke-width: default-geojson-stroke-width,
   geojson-fill: none,
@@ -789,6 +797,7 @@
           v-east,
           box-w,
           box-h,
+          geojson-override-properties,
           geojson-stroke,
           geojson-stroke-width,
           geojson-fill,

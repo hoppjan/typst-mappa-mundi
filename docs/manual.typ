@@ -202,20 +202,75 @@ widths and sizes are *numbers in typographic points*; opacities are numbers in `
 
 == Default styling: the `geojson-*` parameters
 
-The global `geojson-*` parameters set the defaults that per-feature properties fall back to:
+The global `geojson-*` parameters set the defaults for features that do not style themselves. 
+They apply to a feature whose `properties` leave the key unset — and *per-feature properties win over the globals*.
+So to recolor a GeoJSON file whose features carry their own colors, set
+`geojson-override-properties: true` and let the `geojson-*` parameters restyle every feature.
 
 ```typst
+// Plain features (no properties) take the geojson-* defaults:
 #map(
   source: ...,
   width: 9cm,
-  geojson: ...,
+  geojson: plain.geojson,
   geojson-stroke: rgb("#7c3aed"),   // any Typst color
   geojson-stroke-width: 2pt,
   geojson-fill: rgb("#7c3aed").lighten(70%),
   geojson-point-color: rgb("#e09112"),
   geojson-point-size: 8pt,
 )
+
+// Restyle data that carries its own per-feature colors:
+#map(
+  source: ...,
+  width: 9cm,
+  geojson: styled.geojson,
+  geojson-override-properties: true,
+  geojson-stroke: rgb("#7c3aed"),
+  geojson-fill: rgb("#7c3aed").lighten(70%),
+  geojson-point-color: rgb("#e09112"),
+  geojson-point-size: 8pt,
+)
 ```
+
+The first call (plain features — no properties at all):
+
+#map(
+  source: read("../gallery/maps/luebeck.pmtiles", encoding: none),
+  bbox: (10.679, 53.862, 10.700, 53.874),
+  width: 9cm,
+  geojson: (
+    type: "FeatureCollection",
+    features: (
+      (type: "Feature", geometry: (type: "LineString",
+        coordinates: ((10.6865, 53.8705), (10.6920, 53.8671)))),
+      (type: "Feature", geometry: (type: "Polygon",
+        coordinates: (((10.6855, 53.8715), (10.6905, 53.8715), (10.6905, 53.8655), (10.6855, 53.8655), (10.6855, 53.8715)),))),
+      (type: "Feature", geometry: (type: "Point", coordinates: (10.6925, 53.8690))),
+    ),
+  ),
+  geojson-stroke: rgb("#7c3aed"),
+  geojson-stroke-width: 2pt,
+  geojson-fill: rgb("#7c3aed").lighten(70%),
+  geojson-point-color: rgb("#e09112"),
+  geojson-point-size: 8pt,
+)
+
+The second call — the same sample data as in the previous section (its
+features carry per-feature red/orange colors), restyled globally:
+
+#map(
+  source: read("../gallery/maps/luebeck.pmtiles", encoding: none),
+  bbox: (10.679, 53.862, 10.700, 53.874),
+  width: 9cm,
+  geojson: read("../gallery/maps/luebeck.geojson", encoding: none),
+  geojson-override-properties: true,
+  geojson-stroke: rgb("#7c3aed"),
+  geojson-stroke-width: 2pt,
+  geojson-fill: rgb("#7c3aed").lighten(70%),
+  geojson-point-color: rgb("#e09112"),
+  geojson-point-size: 8pt,
+)
 
 #map(
   source: read("../gallery/maps/luebeck.pmtiles", encoding: none),
@@ -387,6 +442,7 @@ up without passing `bbox`/`center`.
     [`fit`], `"contain"`, [How the map fills the box: `"contain"`, `"cover"`, or `"stretch"`.],
     [`alt`], `none`, [Alternative description (a string) for assistive technology; embedded in PDF exports only.],
     [`geojson`], `none`, [GeoJSON data: raw bytes, a decoded dictionary, or an array. See @sec-simplestyle.],
+    [`geojson-override-properties`], `false`, [When `true`, the `geojson-*` defaults override the features' own simplestyle properties (for restyling third-party GeoJSON). Default: per-feature properties win.],
     [`geojson-stroke`], `rgb("#2660a4")`, [Default stroke color (a Typst color) for lines and polygon outlines.],
     [`geojson-stroke-width`], `1pt`, [Default stroke width (a length).],
     [`geojson-fill`], `none`, [Default fill color (a Typst color) for polygon interiors.],
