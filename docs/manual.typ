@@ -7,9 +7,8 @@
 
 #import "../typst/lib.typ": map
 
-#set page(paper: "a4", margin: 2.2cm, numbering: "1 / 1")
+#set page(numbering: "1 / 1")
 #set heading(numbering: "1.")
-#set text(font: ("New Computer Modern", "New Computer Modern Math"), size: 10pt)
 #set par(justify: true)
 
 #align(center)[
@@ -28,32 +27,33 @@
 
 #outline(title: [Contents], depth: 2)
 
+#pagebreak()
+
 = Introduction
 
-mappa-mundi draws *offline vector maps* in Typst documents. You give it a
-[PMTiles](https://protomaps.com/docs/pmtiles) file — a single-file archive of
-OpenStreetMap vector tiles — and it renders the map as crisp vector graphics
-with GeoJSON overlays (routes, areas, markers) on top.
+mappa-mundi draws *offline vector maps* in Typst documents.
+You give it a #link("https://protomaps.com/docs/pmtiles")[PMTiles] file —
+a single-file archive of OpenStreetMap vector tiles —
+and it renders the map as crisp vector graphics with GeoJSON overlays (routes, areas, markers) on top.
 
 There are two ways to get a map, and both use the same `#map` function:
 
-- *Compile-time rendering* (`source`): the package ships a WebAssembly plugin
-  that renders the basemap from the extract during `typst compile`. No
-  network, no tile server, no API key — and identical inputs render identical
-  output on every compile. This is the recommended default.
-- *Pre-rendered SVGs* (`file`): the bundled Rust CLI renders the same maps as
-  standalone SVG files that you embed statically. Handy on typst.app or when
-  a compile-time render is too slow for a large extract.
+- *Compile-time rendering* (`source`): the package ships a WebAssembly plugin that renders the basemap from the extract during `typst compile`.
+  No network, no tile server, no API key — and identical inputs render identical output on every compile.
+  This is the recommended default.
+- *Pre-rendered SVGs* (`file`): the bundled Rust CLI renders the same maps as standalone SVG files that you embed statically.
+  Handy on typst.app or when a compile-time render is too slow for a large extract.
 
-Both paths produce the same kind of output: a vector map with roads, water,
-buildings, landuse colors, and name labels.
+Both paths produce the same kind of output: a vector map with roads, water, buildings, landuse colors, and name labels.
 
 == What you need
 
 + A *basemap extract*: a `.pmtiles` file of your region (see
   @sec-getting-started).
-+ The *package*: the `typst/` folder of this repository, either installed
-  locally as `@local/mappa-mundi:0.1.0` or copied into your project.
++ The *package*:
+  - ```typst #import "@preview/mappa-mundi:0.1.0": map``` or
+  - the `typst/` folder of this repository, installed locally as `@local/mappa-mundi:0.1.0` or
+  - the `typst/` folder of this repository, copied into your project.
 
 Every map rendered from OpenStreetMap data must carry an attribution line —
 the default `attribution` already does (© OpenStreetMap contributors, ODbL);
@@ -63,37 +63,32 @@ keep it or set your own that names OpenStreetMap.
 
 == Get a basemap extract
 
-Install the `pmtiles` command-line tool (from the
-[go-pmtiles releases](https://github.com/protomaps/go-pmtiles/releases)) and
-cut your region from the daily planet build:
+Install the `pmtiles` command-line tool (from the #link("https://github.com/protomaps/go-pmtiles/releases")[go-pmtiles releases]) and cut your region from the daily planet build:
 
 ```sh
 pmtiles extract https://build.protomaps.com/20261203.pmtiles region.pmtiles \
   --bbox=minlon,minlat,maxlon,maxlat
 ```
 
-Keep the cut small — a city or a district. The extract is read on every
-compile, and smaller files compile faster. (Protomaps builds end at zoom 15;
-for very large print scales you can build deeper tiles yourself with
-[tilemaker](https://github.com/systemed/tilemaker).)
+Keep the cut small — a city or a district.
+The extract is read on every compile, and smaller files compile faster. \
+Protomaps builds end at zoom 15; for very large print scales you can build deeper tiles yourself with
+#link("https://github.com/systemed/tilemaker")[tilemaker].
 
 == Make the package available
 
-Either copy the contents of the repository's `typst/` folder into your Typst
-package directory as `local/mappa-mundi/0.1.0` (on macOS:
-`~/Library/Application Support/typst/packages/local/mappa-mundi/0.1.0`) and
-import the package by name — or copy the files into your project and import
-by path. The font file must sit next to `map.typ` in both cases.
+Copy the following snippet into your Typst document:
 
 ```typst
-#import "@local/mappa-mundi:0.1.0": map   // local package install
-#import "mappa/map.typ": map              // OR by path: files in ./mappa/
+#import "@preview/mappa-mundi:0.1.0": map
 ```
+
+#pagebreak()
 
 == Your first map
 
 ```typst
-#import "@local/mappa-mundi:0.1.0": map
+#import "@preview/mappa-mundi:0.1.0": map
 
 #map(
   source: read("region.pmtiles", encoding: none),
@@ -108,18 +103,14 @@ by path. The font file must sit next to `map.typ` in both cases.
   width: 9cm,
 )
 
-That is the entire workflow: pass the extract's *bytes* (note `encoding:
-none` — the plugin needs the raw file, not text) and say which area to show.
+That is the entire workflow: pass the extract's *bytes* (note `encoding: none` — the plugin needs the raw file, not text) and say which area to show.
 
 = Locating the map: `bbox` or `center` + `zoom`
 
 Two mutually exclusive ways say *which area* the map shows:
 
-- `bbox: (west, south, east, north)` — a bounding box in degrees. The
-  renderer widens the box to fit the map's aspect ratio and adds a small
-  margin, so what you see is a bit larger than what you asked for.
-- `center: (lat, lon)` plus `zoom` (a number, 0–22; the default is 14) — the
-  map is centered on the point at the given slippy-map zoom.
+- `bbox: (west, south, east, north)` — a bounding box in degrees. The renderer widens the box to fit the map's aspect ratio and adds a small margin, so what you see is a bit larger than what you asked for.
+- `center: (lat, lon)` plus `zoom` (a number, 0–22; the default is 14) — the map is centered on the point at the given slippy-map zoom.
 
 ```typst
 // Left: the same area as a bbox.
@@ -132,21 +123,18 @@ Two mutually exclusive ways say *which area* the map shows:
   columns: (1fr, 1fr),
   gutter: 8pt,
   map(source: read("../gallery/maps/luebeck.pmtiles", encoding: none),
-      bbox: (10.679, 53.862, 10.700, 53.874), width: 100%),
+      bbox: (10.679, 53.862, 10.700, 53.874), width: 7cm),
   map(source: read("../gallery/maps/luebeck.pmtiles", encoding: none),
-      center: (53.868, 10.6895), zoom: 14, width: 100%),
+      center: (53.868, 10.6895), zoom: 14, width: 7cm),
 )
 
 = Sizing: `width`, `height`, `fit`
 
-`width` defaults to `100%` (the full available width) and `height` to `auto`
-(derived from the map's aspect ratio). Pass absolute lengths for exact
-control — and note that *GeoJSON overlays require an absolute `width`*, since
-the overlays are positioned on the map box.
+`width` defaults to `100%` (the full available width) and `height` to `auto` (derived from the map's aspect ratio).
+Pass absolute lengths for exact control — and note that *GeoJSON overlays require an absolute `width`*, since the overlays are positioned on the map box.
 
 `fit` decides how the map fills the box when the aspect ratios disagree:
-`"contain"` (the default) fits the whole map inside the box, `"cover"` fills
-the box and crops the excess, `"stretch"` distorts to fit exactly.
+`"contain"` (the default) fits the whole map inside the box, `"cover"` fills the box and crops the excess, `"stretch"` distorts to fit exactly.
 
 ```typst
 // A wide box around a square-ish map area:
@@ -167,9 +155,8 @@ the box and crops the excess, `"stretch"` distorts to fit exactly.
 
 = GeoJSON overlays
 
-The `geojson` parameter draws data on top of the basemap: routes, areas,
-markers. Pass raw bytes read from your project — `read("route.geojson",
-encoding: none)` — or an already-decoded Typst dictionary/array.
+The `geojson` parameter draws data on top of the basemap: routes, areas, markers.
+Pass raw bytes read from your project — `read("route.geojson", encoding: none)` — or an already-decoded Typst dictionary/array.
 
 All RFC 7946 geometry types are supported (Point, MultiPoint, LineString,
 MultiLineString, Polygon, MultiPolygon, GeometryCollection), wrapped or bare.
@@ -197,9 +184,8 @@ line 1 and the three historic parts of Lübeck's old town):
 
 == Styling per feature (simplestyle)
 
-Each Feature's `properties` style that feature. Colors are hex strings
-(`#rgb`, `#rrggbb`, `#rrggbbaa`); widths and sizes are *numbers in
-typographic points*; opacities are numbers in `[0, 1]`.
+Each Feature's `properties` style that feature. Colors are hex strings (`#rgb`, `#rrggbb`, `#rrggbbaa`);
+widths and sizes are *numbers in typographic points*; opacities are numbers in `[0, 1]`.
 
 ```json
 {
@@ -216,8 +202,7 @@ typographic points*; opacities are numbers in `[0, 1]`.
 
 == Default styling: the `geojson-*` parameters
 
-The global `geojson-*` parameters set the defaults that per-feature
-properties fall back to:
+The global `geojson-*` parameters set the defaults that per-feature properties fall back to:
 
 ```typst
 #map(
@@ -244,8 +229,7 @@ properties fall back to:
   geojson-point-size: 8pt,
 )
 
-Inline data works too — the example below passes a decoded dictionary
-directly (handy for generated data):
+Inline data works too — the example below passes a decoded dictionary directly (handy for generated data):
 
 #let drops = (
   type: "FeatureCollection",
@@ -265,9 +249,9 @@ directly (handy for generated data):
 
 = Themes: `style-toml`
 
-`style-toml` switches the basemap's visual style. Pass a theme TOML file's
-bytes — `read("themes/dark.toml", encoding: none)` — or a TOML string. The
-repository ships the Protomaps flavors:
+`style-toml` switches the basemap's visual style.
+Pass a theme TOML file's bytes — `read("themes/dark.toml", encoding: none)` — or a TOML string.
+The repository ships the Protomaps flavors:
 
 #grid(
   columns: (1fr, 1fr, 1fr),
@@ -281,11 +265,8 @@ repository ships the Protomaps flavors:
 )
 #align(center, text(size: 8pt, fill: gray)[dark — white — grayscale])
 
-A theme can also tweak single aspects: any `[landuse.<kind>]` /
-`[landcover.<kind>]` sets a land color for that kind of area, road classes
-take `stroke`/`width`/`casing`/`dash`/`opacity`, and `[labels]` styles the
-names. Setting `[landuse] fill` replaces *all* landuse colors (handy for
-monochrome looks).
+A theme can also tweak single aspects: any `[landuse.<kind>]` / `[landcover.<kind>]` sets a land color for that kind of area, road classes take `stroke`/`width`/`casing`/`dash`/`opacity`, and `[labels]` styles the names.
+Setting `[landuse] fill` replaces *all* landuse colors (handy for monochrome looks).
 
 ```toml
 [landuse.park]
@@ -302,8 +283,7 @@ max-roads = 40
 = Labels and fonts: `label-font`
 
 Map labels (place names, scale bar, attribution) are rendered from a font.
-The default is the DejaVu Sans Mono TTF bundled with the package; pass any
-TTF/OTF file's bytes to change it:
+The default is the DejaVu Sans Mono TTF bundled with the package; pass any TTF/OTF file's bytes to change it:
 
 ```typst
 #map(
@@ -324,32 +304,28 @@ TTF/OTF file's bytes to change it:
 )
 #align(center, text(size: 8pt, fill: gray)[default font — custom TTF (bold)])
 
-Street names appear from zoom 16 on; place names show at every zoom. Labels
-collision-check against each other (maplibre-style), so they never overlap.
+Street names appear from zoom 16 on; place names show at every zoom. Labels collision-check against each other (maplibre-style), so they never overlap.
 
 = Attribution: `attribution`
 
-The map draws an attribution line bottom-right; the default credits
-OpenStreetMap as required by the ODbL license. Set your own text or pass ""
-to hide it (only do that when the attribution appears elsewhere in your
-document, e.g. in a figure caption).
+The map draws an attribution line bottom-right; the default credits OpenStreetMap as required by the ODbL license.
+Set your own text or pass "" to hide it (only do that when the attribution appears elsewhere in your document, e.g. in a figure caption).
 
 ```typst
 #map(source: ..., width: 9cm,
-    attribution: "Map data (c) OpenStreetMap, ODbL — rendered with mappa-mundi")
+    attribution: [#sym.copyright OpenStreetMap contributors])
 ```
 
 #map(
   source: read("../gallery/maps/luebeck.pmtiles", encoding: none),
   bbox: (10.679, 53.862, 10.700, 53.874),
   width: 9cm,
-  attribution: "Map data (c) OpenStreetMap, ODbL - rendered with mappa-mundi",
+  attribution: [#sym.copyright OpenStreetMap contributors],
 )
 
 = Accessibility: `alt`
 
-`alt` attaches an alternative description to the image. It is not visible in
-the document but embedded in PDF exports, where screen readers can use it.
+`alt` attaches an alternative description to the image. It is not visible in the document but embedded in PDF exports, where screen readers can use it.
 
 ```typst
 #map(
@@ -361,17 +337,15 @@ the document but embedded in PDF exports, where screen readers can use it.
 
 = Render resolution: `pixel-density`
 
-`pixel-density` (in dpi, default 192) controls how many *pixels* the plugin
-renders per point of map — i.e. how fine the raster fallback of the SVG is.
-For GeoJSON overlays in `center`/`zoom` mode on a pre-rendered SVG it must
-match the CLI's `--dpi` so the overlays land correctly. `pixel-width` /
-`pixel-height` set the resolution in pixels instead. You rarely need to
-touch these; leave the defaults.
+`pixel-density` (in dpi, default 192) controls how many *pixels* the plugin renders per point of map — i.e. how fine the raster fallback of the SVG is.
+For GeoJSON overlays in `center`/`zoom` mode on a pre-rendered SVG it must match the CLI's `--dpi` so the overlays land correctly. `pixel-width` / `pixel-height` set the resolution in pixels instead.
+You rarely need to change these.
+
+#pagebreak()
 
 = Pre-rendered maps: `file` and the CLI
 
-Pass `file` instead of `source` to embed a pre-rendered SVG — either a path
-or bytes read from your document:
+Pass `file` instead of `source` to embed a pre-rendered SVG — either a path or bytes read from your document:
 
 ```typst
 #map(file: "map.svg", width: 10cm)
@@ -396,12 +370,12 @@ with `--overlay-typst` the package draws them instead (they stay editable
 from Typst). `file:` maps embed their viewport, so `geojson` overlays line
 up without passing `bbox`/`center`.
 
+#pagebreak()
+
 = `#map` reference <sec-reference>
 
-*Table: The `map` function's parameters.*
-
 #table(
-  columns: (auto, auto, 1fr),
+  columns: (2fr, 2fr, 4fr),
   table.header([*Parameter*], [*Default*], [*Description*]),
   [`source`], `none`, [Raw bytes of a `.pmtiles` extract; renders at compile time via the bundled WASM plugin. Mutually exclusive with `file`.],
     [`file`], `none`, [A pre-rendered SVG: a path (string) or raw bytes (`read("map.svg", encoding: none)`). Mutually exclusive with `source`.],
@@ -419,29 +393,28 @@ up without passing `bbox`/`center`.
     [`geojson-point-color`], `red`, [Default marker fill color.],
     [`geojson-point-size`], `12pt`, [Default marker size (a length).],
     [`style-toml`], `none`, [Theme TOML: raw bytes or a string. See the Themes section.],
-    [`attribution`], [`© OpenStreetMap contributors, ODbL`], [Attribution line drawn bottom-right (a string). Pass `""` to hide.],
+    [`attribution`], [`© OpenStreetMap \ contributors, ODbL`], [Attribution line drawn bottom-right (a string). Pass `""` to hide.],
     [`label-font`], [bundled DejaVu Sans Mono], [TTF/OTF bytes for map labels in `source` mode. Ignored with `file`.],
     [`pixel-density`], `192`, [Render resolution in dpi. Only for `geojson` with `center`/`zoom` on an SVG without an embedded viewport; must match the CLI's `--dpi`.],
-  [`pixel-width`, `pixel-height`], `auto`, [Render resolution in pixels instead of `pixel-density`.],
+  [`pixel-width`, \ `pixel-height`], `auto`, [Render resolution in pixels instead of `pixel-density`.],
 )
+
+#pagebreak()
 
 = GeoJSON simplestyle reference <sec-simplestyle>
 
-Per-feature `properties`, falling back to the `geojson-*` defaults:
+Per-feature `properties` to add in GeoJSON, falling back to the `geojson-*` defaults:
 
-#figure(
-  table(
-    columns: (auto, auto, 1fr),
-    table.header([*Property*], [*Default*], [*Applies to*]),
-    [`stroke`], [`#2660a4`], [Line and polygon outline color: a hex string (`#rgb`, `#rrggbb`, `#rrggbbaa`).],
-    [`stroke-width`], [`1.0`], [Line and polygon outline width: a number in typographic points (> 0).],
-    [`stroke-opacity`], [`1.0`], [Line and polygon outline opacity: a number in [0, 1].],
-    [`fill`], [none], [Polygon interior color: a hex string.],
-    [`fill-opacity`], [`1.0`], [Polygon interior opacity: a number in [0, 1].],
-    [`marker-color`], [`#ff0000`], [Point marker fill color: a hex string.],
-    [`marker-size`], [`12.0`], [Point marker size: a number in typographic points.],
-  ),
-  caption: [simplestyle properties],
+#table(
+  columns: (auto, auto, 1fr),
+  table.header([*Property*], [*Default*], [*Applies to*]),
+  [`stroke`], [`#2660a4`], [Line and polygon outline color: a hex string (`#rgb`, `#rrggbb`, `#rrggbbaa`).],
+  [`stroke-width`], [`1.0`], [Line and polygon outline width: a number in typographic points (> 0).],
+  [`stroke-opacity`], [`1.0`], [Line and polygon outline opacity: a number in [0, 1].],
+  [`fill`], [none], [Polygon interior color: a hex string.],
+  [`fill-opacity`], [`1.0`], [Polygon interior opacity: a number in [0, 1].],
+  [`marker-color`], [`#ff0000`], [Point marker fill color: a hex string.],
+  [`marker-size`], [`12.0`], [Point marker size: a number in typographic points.],
 )
 
 = CLI reference <sec-cli>
@@ -460,7 +433,7 @@ mappa-mundi render \
 *Table: The `mappa-mundi render` options.*
 
 #table(
-  columns: (auto, auto, 1fr),
+  columns: (1fr, 2fr, 2.5fr),
   table.header([*Option*], [*Default*], [*Description*]),
   [`--pmtiles <FILE>`], [—], [PMTiles vector extract for the basemap; without it only overlays, scale bar and attribution are rendered.],
     [`--bbox`], [—], [Viewport as `west,south,east,north` (auto-fitted to the output size, 10 % margin). Mutually exclusive with `--center`.],
@@ -480,11 +453,6 @@ mappa-mundi render \
 
 == Notes
 
-- The rendered SVG embeds its *resolved* viewport (after padding) as a
-  comment; the package reads it back so Typst-drawn overlays line up without
-  any extra parameters.
-- Install the CLI with `cargo install --git
-  https://github.com/hoppjan/typst-mappa-mundi`.
-- On typst.app, prefer `file:` maps (upload the rendered SVG) — the WASM
-  render re-runs on every compile, which is fast for small extracts but
-  wasteful for large ones.
+- The rendered SVG embeds its *resolved* viewport (after padding) as a comment; the package reads it back so Typst-drawn overlays line up without any extra parameters.
+- Install the CLI with `cargo install --git https://github.com/hoppjan/typst-mappa-mundi`.
+- On typst.app, prefer `file:` maps (upload the rendered SVG) — the WASM render can be painfully slow.
