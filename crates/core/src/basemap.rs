@@ -296,10 +296,15 @@ pub fn render(
                                 ),
                                 width: road.width,
                             });
-                            // Name labels for any named road; the priority
-                            // orders them and the caps bound the clutter.
+                            // Name labels for any named road — but only
+                            // from the configured zoom on: at the levels
+                            // extracts usually end at (z15), labeled minor
+                            // streets are far too dense for a static map.
                             let name = props("name").and_then(MvtValue::as_str).unwrap_or("");
-                            if !name.is_empty() && road.label_priority > 0 {
+                            if !name.is_empty()
+                                && road.label_priority > 0
+                                && zoom >= style.labels.road_min_zoom
+                            {
                                 if let Some(((sx, sy), angle)) =
                                     longest_segment_anchor(&paths, to_screen)
                                 {
@@ -316,7 +321,7 @@ pub fn render(
                         }
                         "transportation_name" => {
                             let name = props("name").and_then(MvtValue::as_str).unwrap_or("");
-                            if !name.is_empty() {
+                            if !name.is_empty() && zoom >= style.labels.road_min_zoom {
                                 if let Some(((sx, sy), angle)) =
                                     longest_segment_anchor(&paths, to_screen)
                                 {
@@ -378,8 +383,22 @@ pub fn render(
     let mut seen_labels: std::collections::HashSet<String> = std::collections::HashSet::new();
     let mut roads_seen = 0usize;
     let mut places_seen = 0usize;
+    // Screen extent of the map: labels anchored outside (their text pokes
+    // in from the edge, half-cut) are dropped.
+    let (ex0, ey0) = to_screen((viewport.min_x, viewport.max_y));
+    let (ex1, ey1) = to_screen((viewport.max_x, viewport.min_y));
+    let (x_lo, x_hi) = (ex0.min(ex1), ex0.max(ex1));
+    let (y_lo, y_hi) = (ey0.min(ey1), ey0.max(ey1));
+    let edge = 8.0;
     for label in &label_candidates {
         if !seen_labels.insert(label.text.clone()) {
+            continue;
+        }
+        if label.sx < x_lo - edge
+            || label.sx > x_hi + edge
+            || label.sy < y_lo - edge
+            || label.sy > y_hi + edge
+        {
             continue;
         }
         match label.kind {

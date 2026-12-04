@@ -65,6 +65,10 @@ pub struct LabelStyle {
     /// Cap on labels per map.
     pub max_roads: usize,
     pub max_places: usize,
+    /// Lowest tile zoom at which street-name labels are drawn. Protomaps
+    /// extracts usually end at z15, where labeled minor streets are far too
+    /// dense for a static map — place labels stay on in every case.
+    pub road_min_zoom: u8,
 }
 
 // -- TOML schema (snake_case keys) -----------------------------------------
@@ -137,6 +141,8 @@ struct LabelEntry {
     max_roads: usize,
     #[serde(default = "default_max_places")]
     max_places: usize,
+    #[serde(default = "default_road_min_zoom")]
+    road_min_zoom: u8,
 }
 
 fn default_background() -> String {
@@ -184,6 +190,9 @@ fn default_max_roads() -> usize {
 }
 fn default_max_places() -> usize {
     4
+}
+fn default_road_min_zoom() -> u8 {
+    16
 }
 
 /// Label priorities for road classes that have them in the default theme.
@@ -281,6 +290,7 @@ impl Style {
                 place_size: labels.place_size,
                 max_roads: labels.max_roads,
                 max_places: labels.max_places,
+                road_min_zoom: labels.road_min_zoom,
             },
         })
     }

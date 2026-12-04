@@ -83,3 +83,7 @@ road-size = 7.0
 place-size = 8.0
 max-roads = 12
 max-places = 4
+# Lowest zoom at which street-name labels are drawn. Protomaps extracts
+# usually end at z15, where labeled minor streets are far too dense for a
+# static map; place labels are unaffected.
+road-min-zoom = 16
