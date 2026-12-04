@@ -5,9 +5,7 @@ Draw GeoJSON overlays (RFC 7946) on your maps for sights and routes.
 
 
 ```typst
-#import "@local/mappa-mundi:0.1.0": map   // local installation
-#import "@preview/mappa-mundi:0.1.0": map // OR typst universe installation
-#import "mappa/map.typ": map              // OR copy typst/map.typ & typst/mappa.wasm into a mappa folder in your project to get it manually
+#import "@preview/mappa-mundi:0.1.0": map
 
 #map(
   source: read("region.pmtiles", encoding: none),   // local basemap extract
@@ -150,8 +148,9 @@ Keys not present keep their built-in values. All recognized sections:
 `[roads.minor]`, `[roads.path]`, `[roads.rail]`, `[roads.ferry]`,
 `[roads.other]`, `[labels]`.
 
-The repository contains an example, [`themes/grayscale-print.toml`](themes/grayscale-print.toml): the
-same map as a more minimal black-and-white style.
+The repository contains an example theme,
+[`themes/grayscale-print.toml`](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/themes/grayscale-print.toml):
+the same map as a more minimal black-and-white style.
 
 ## Gallery
 
@@ -160,15 +159,14 @@ same map as a more minimal black-and-white style.
 > The maps in this gallery use OpenStreetMap data (via Protomaps) — © OpenStreetMap contributors, ODbL.
 > If you embed a map in your own document, keep an attribution line.
 
-The `gallery/` directory contains standalone examples, each a Typst source
-(`<name>.typ`) and its compiled output (`<name>.png`); source maps live in
-`gallery/maps/`. The overlay example shows bus line 1 (Stadtwerke Lübeck
-Mobil, from OpenStreetMap) and the three historic parts of Lübeck's old town
-island.
+More examples live in the
+[repository's gallery](https://github.com/hoppjan/typst-mappa-mundi/tree/v0.1.0/gallery).
+The overlay example shows bus line 1 (Stadtwerke Lübeck Mobil, from
+OpenStreetMap) and the three historic parts of Lübeck's old town island.
 
-| [Compile-time WASM render](gallery/luebeck-wasm.typ) | [Simple example](gallery/luebeck.typ) | [Typst-drawn overlay](gallery/luebeck-overlay-typst.typ) | [Baked GeoJSON overlay](gallery/luebeck-geojson.typ) |
+| [Compile-time WASM render](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/gallery/luebeck-wasm.typ) | [Simple example](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/gallery/luebeck.typ) | [Typst-drawn overlay](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/gallery/luebeck-overlay-typst.typ) | [Baked GeoJSON overlay](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/gallery/luebeck-geojson.typ) |
 |---|---|---|---|
-| ![Lübeck rendered by the WASM plugin](gallery/luebeck-wasm.png) | ![Lübeck basemap](gallery/luebeck.png) | ![Lübeck with Typst-drawn overlay](gallery/luebeck-overlay-typst.png) | ![Lübeck with baked overlay](gallery/luebeck-geojson.png) |
+| ![Lübeck rendered by the WASM plugin](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/luebeck-wasm.png) | ![Lübeck basemap](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/luebeck.png) | ![Lübeck with Typst-drawn overlay](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/luebeck-overlay-typst.png) | ![Lübeck with baked overlay](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/luebeck-geojson.png) |
 
 ## The CLI
 
@@ -210,11 +208,9 @@ line.
 
 ## Credits
 
-- The map engine's **PMTiles reader and MVT decoder** were originally implemented by [Importantus](https://github.com/Importantus) with the help of **Claude** — this project is built on that foundation. Thank you!
-- Map data rendered from **OpenStreetMap** is © OpenStreetMap contributors, ODbL.
-- Labels are set in **DejaVu Sans Mono** (bundled under its own license).
+The map engine's **PMTiles reader and MVT decoder** were originally implemented by [Importantus](https://github.com/Importantus) with the help of **Claude** — this project is built on that foundation. Thank you!
 
 ## License
 
-MIT.
+MIT — see [`LICENSE`](LICENSE). The bundled `mappa.wasm` embeds the DejaVu Sans Mono font for map labels, distributed under the Apache-2.0 license (see [`LICENSE-DejaVu`](LICENSE-DejaVu)).
 Map data rendered from OpenStreetMap is `© OpenStreetMap contributors, Open Database Licence (ODbL)`.

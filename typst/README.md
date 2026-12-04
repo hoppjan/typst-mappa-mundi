@@ -208,14 +208,9 @@ line.
 
 ## Credits
 
-- The map engine's **PMTiles reader and MVT decoder** were originally implemented by [Importantus](https://github.com/Importantus) with the help of **Claude** — this project is built on that foundation. Thank you!
-- Map data rendered from **OpenStreetMap** is © OpenStreetMap contributors, ODbL.
-- Labels are set in **DejaVu Sans Mono** (deflate-compressed into `mappa.wasm`).
+The map engine's **PMTiles reader and MVT decoder** were originally implemented by [Importantus](https://github.com/Importantus) with the help of **Claude** — this project is built on that foundation. Thank you!
 
 ## License
 
-The package code is **MIT** (see [`LICENSE`](LICENSE)). The bundled
-`mappa.wasm` embeds the DejaVu Sans Mono font for map labels, distributed
-under the Apache-2.0 license (see [`LICENSE-DejaVu`](LICENSE-DejaVu)) — the
-deflate-compressed copy of the font inside the plugin is covered by it.
+MIT — see [`LICENSE`](LICENSE). The bundled `mappa.wasm` embeds the DejaVu Sans Mono font for map labels, distributed under the Apache-2.0 license (see [`LICENSE-DejaVu`](LICENSE-DejaVu)).
 Map data rendered from OpenStreetMap is `© OpenStreetMap contributors, Open Database Licence (ODbL)`.
