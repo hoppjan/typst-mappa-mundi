@@ -4,7 +4,7 @@ Render **offline vector maps** in [Typst](https://typst.app) documents from a lo
 Draw GeoJSON overlays (RFC 7946) on your maps for sights and routes.
 
 ```typst
-#import "@preview/mappa-mundi:0.1.0": map
+#import "@preview/mappa-mundi:0.2.0": map
 
 #map(
   source: read("region.pmtiles", encoding: none),   // local basemap extract
@@ -16,8 +16,8 @@ Draw GeoJSON overlays (RFC 7946) on your maps for sights and routes.
 
 > **Documentation**
 >
-> The [manual](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/docs/manual.pdf)
-> ([source](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/docs/manual.typ))
+> The [manual](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.2.0/docs/manual.pdf)
+> ([source](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.2.0/docs/manual.typ))
 > documents every feature with rendered examples: a getting-started guide, all
 > `#map` parameters, GeoJSON styling, themes, and the CLI reference.
 
@@ -40,7 +40,7 @@ You need a PMTiles file of the region and the package.
    Keep the cut small (a city or district) so compiles stay fast.
 2. Make the package importable: copy the contents of the repository's
    `typst/` folder into your Typst package directory as
-   `local/mappa-mundi/0.1.0` (macOS: `~/Library/Application Support/typst/packages/local/mappa-mundi/0.1.0`)
+   `local/mappa-mundi/0.2.0` (macOS: `~/Library/Application Support/typst/packages/local/mappa-mundi/0.2.0`)
    — or copy `typst/map.typ` and `typst/mappa.wasm` into a `mappa` folder in
    your project and import `"mappa/map.typ"`.
 
@@ -54,7 +54,7 @@ typst.app).
 ## Themes
 
 The default theme is the Protomaps "light" look. The other flavors ship as
-ready-to-use themes in [`themes/`](https://github.com/hoppjan/typst-mappa-mundi/tree/v0.1.0/themes):
+ready-to-use themes in [`themes/`](https://github.com/hoppjan/typst-mappa-mundi/tree/v0.2.0/themes):
 `dark.toml`, `white.toml`, `grayscale.toml`, `black.toml` and
 `grayscale-print.toml` (a black-and-white laser-print style) — use them via
 `style-toml: read("themes/dark.toml", encoding: none)` or
@@ -62,15 +62,15 @@ ready-to-use themes in [`themes/`](https://github.com/hoppjan/typst-mappa-mundi/
 
 | Light | Dark | White | Grayscale | Black |
 |---|---|---|---|---|
-| ![Lübeck in the light theme: pale gray land, bright blue water, white roads](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/themes-light.png) | ![Lübeck in the dark theme: near-black land, muted blue water, light gray labels](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/themes-dark.png) | ![Lübeck in the white data-viz theme: white land, pale gray water and roads](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/themes-white.png) | ![Lübeck in the grayscale data-viz theme: gray land, gray-blue water, dark labels](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/themes-grayscale.png) | ![Lübeck in the black data-viz theme: black land, dark gray water, light gray labels](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/themes-black.png) |
+| ![Lübeck in the light theme: pale gray land, bright blue water, white roads](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.2.0/gallery/themes-light.png) | ![Lübeck in the dark theme: near-black land, muted blue water, light gray labels](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.2.0/gallery/themes-dark.png) | ![Lübeck in the white data-viz theme: white land, pale gray water and roads](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.2.0/gallery/themes-white.png) | ![Lübeck in the grayscale data-viz theme: gray land, gray-blue water, dark labels](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.2.0/gallery/themes-grayscale.png) | ![Lübeck in the black data-viz theme: black land, dark gray water, light gray labels](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.2.0/gallery/themes-black.png) |
 
 ## Gallery
 
 Two GeoJSON examples, both rendered live at compile time from the Lübeck extract:
 
-| [UNESCO old town](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/gallery/geojson-unesco.typ) | [Bus line 1](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/gallery/geojson-bus.typ) |
+| [UNESCO old town](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.2.0/gallery/geojson-unesco.typ) | [Bus line 1](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.2.0/gallery/geojson-bus.typ) |
 |---|---|
-| ![The three historic parts of Lübeck's old town island](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/geojson-unesco.png) | ![Bus line 1 with its stops](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/geojson-bus.png) |
+| ![The three historic parts of Lübeck's old town island](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.2.0/gallery/geojson-unesco.png) | ![Bus line 1 with its stops](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.2.0/gallery/geojson-bus.png) |
 
 ## Credits
 

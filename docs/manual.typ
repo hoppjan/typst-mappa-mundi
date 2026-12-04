@@ -51,8 +51,8 @@ Both paths produce the same kind of output: a vector map with roads, water, buil
 + A *basemap extract*: a `.pmtiles` file of your region (see
   @sec-getting-started).
 + The *package*:
-  - ```typst #import "@preview/mappa-mundi:0.1.0": map``` or
-  - the `typst/` folder of this repository, installed locally as `@local/mappa-mundi:0.1.0` or
+  - ```typst #import "@preview/mappa-mundi:0.2.0": map``` or
+  - the `typst/` folder of this repository, installed locally as `@local/mappa-mundi:0.2.0` or
   - the `typst/` folder of this repository, copied into your project.
 
 Every map rendered from OpenStreetMap data must carry an attribution line —
@@ -80,7 +80,7 @@ Protomaps builds end at zoom 15; for very large print scales you can build deepe
 Copy the following snippet into your Typst document:
 
 ```typst
-#import "@preview/mappa-mundi:0.1.0": map
+#import "@preview/mappa-mundi:0.2.0": map
 ```
 
 #pagebreak()
@@ -88,7 +88,7 @@ Copy the following snippet into your Typst document:
 == Your first map
 
 ```typst
-#import "@preview/mappa-mundi:0.1.0": map
+#import "@preview/mappa-mundi:0.2.0": map
 
 #map(
   source: read("region.pmtiles", encoding: none),
