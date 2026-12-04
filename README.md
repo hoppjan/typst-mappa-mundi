@@ -29,9 +29,9 @@ You need a PMTiles file of the region:
    pmtiles extract https://build.protomaps.com/20261201.pmtiles region.pmtiles \
      --bbox=minlon,minlat,maxlon,maxlat
    ```
-3. Alternatively load pre-cut regions from
-   [protomaps.com/downloads](https://protomaps.com/downloads) or
-   [data.source.coop/protomaps](https://data.source.coop/protomaps/openstreetmap/),
+3. Alternatively download the world from
+   [maps.protomaps.com/builds](https://maps.protomaps.com/builds/) or
+   [source.coop/protomaps/openstreetmap](https://source.coop/protomaps/openstreetmap),
    or tile your own Geofabrik `.osm.pbf` with
    [tilemaker](https://github.com/systemed/tilemaker).
 
@@ -126,7 +126,7 @@ A custom theme replaces any subset of the default and is passed as
 ```typst
 #map(
   source: read("region.pmtiles", encoding: none),
-  bbox: (...),
+  bbox: (10.662, 53.848, 10.712, 53.880),
   width: 10cm,
   style-toml: read("theme.toml", encoding: none),
 )
