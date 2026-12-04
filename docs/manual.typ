@@ -338,7 +338,8 @@ max-roads = 40
 = Labels and fonts: `label-font`
 
 Map labels (place names, scale bar, attribution) are rendered from a font.
-The default is the DejaVu Sans Mono TTF bundled with the package; pass any TTF/OTF file's bytes to change it:
+The default is a DejaVu Sans Mono embedded in the WASM plugin — labels work
+out of the box; pass any TTF/OTF file's bytes to change it:
 
 ```typst
 #map(
@@ -450,7 +451,7 @@ up without passing `bbox`/`center`.
     [`geojson-point-size`], `12pt`, [Default marker size (a length).],
     [`style-toml`], `none`, [Theme TOML: raw bytes or a string. See the Themes section.],
     [`attribution`], [`© OpenStreetMap \ contributors, ODbL`], [Attribution line drawn bottom-right (a string). Pass `""` to hide.],
-    [`label-font`], [bundled DejaVu Sans Mono], [TTF/OTF bytes for map labels in `source` mode. Ignored with `file`.],
+    [`label-font`], [DejaVu Sans Mono (embedded)], [TTF/OTF bytes for map labels in `source` mode. Ignored with `file`.],
     [`pixel-density`], `192`, [Render resolution in dpi. Only for `geojson` with `center`/`zoom` on an SVG without an embedded viewport; must match the CLI's `--dpi`.],
   [`pixel-width`, \ `pixel-height`], `auto`, [Render resolution in pixels instead of `pixel-density`.],
 )

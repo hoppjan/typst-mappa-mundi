@@ -10,7 +10,7 @@ license = "MIT"
 [workspace.dependencies]
 ab_glyph = "0.2.32"
 anyhow = "1"
-brotli-decompressor = "5"
+brotli = "9"
 clap = { version = "4", features = ["derive"] }
 fast_hilbert = "2.1"
 flate2 = "1"

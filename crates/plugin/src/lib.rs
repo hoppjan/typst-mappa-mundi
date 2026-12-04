@@ -3,7 +3,8 @@
 //! offline and deterministic.
 //!
 //! Protocol: `render(pmtiles: bytes, font: bytes, config: bytes) -> bytes`,
-//! where `font` are raw TTF/OTF bytes for map-feature labels and the config
+//! where `font` are raw TTF/OTF bytes for map-feature labels (empty = the
+//! built-in DejaVu Sans Mono default, embedded in the wasm) and the config
 //! is a JSON object:
 //!
 //! ```json
@@ -41,11 +42,29 @@ fn num(v: &Value, key: &str) -> Option<f64> {
     v.get(key).and_then(Value::as_f64)
 }
 
+/// The default label font: DejaVu Sans Mono, brotli-compressed at build time
+/// (build.rs) and decompressed on first use. Carrying the font inside the
+/// wasm keeps the package free of font *files*, which Typst packages are not
+/// allowed to ship — while still working out of the box.
+static EMBEDDED_FONT_BR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/label-font.ttf.br"));
+
+fn embedded_font() -> Vec<u8> {
+    let mut ttf = Vec::new();
+    brotli::BrotliDecompress(&mut std::io::Cursor::new(EMBEDDED_FONT_BR), &mut ttf)
+        .map_err(|e| format!("mappa: embedded label font is corrupt: {e}"))
+        .unwrap();
+    ttf
+}
+
 #[cfg_attr(target_arch = "wasm32", wasm_func)]
 pub fn render(pmtiles: &[u8], font: &[u8], config: &[u8]) -> Result<Vec<u8>, String> {
-    if font.is_empty() {
-        return Err("mappa: label font must be non-empty TTF/OTF bytes".into());
-    }
+    // Empty font bytes = use the default: the DejaVu Sans Mono TTF embedded
+    // in this wasm (brotli-compressed at build time, decompressed here).
+    let font_vec = if font.is_empty() {
+        embedded_font()
+    } else {
+        font.to_vec()
+    };
     let cfg: Value = serde_json::from_slice(config)
         .map_err(|e| format!("mappa: invalid config JSON: {e}"))?;
 
@@ -121,7 +140,7 @@ pub fn render(pmtiles: &[u8], font: &[u8], config: &[u8]) -> Result<Vec<u8>, Str
         style,
         overlay: None,
         attribution,
-        label_font: font.to_vec(),
+        label_font: font_vec,
     };
     let out = render_svg(Some(&basemap), zoom_override, &spec)
         .map_err(|e| format!("mappa: render: {e}"))?;

@@ -253,6 +253,7 @@ dependencies = [
 name = "mappa-plugin"
 version = "0.1.0"
 dependencies = [
+ "brotli",
  "mappa-core",
  "serde_json",
  "wasm-minimal-protocol",

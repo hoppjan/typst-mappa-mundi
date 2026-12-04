@@ -8,7 +8,11 @@ license.workspace = true
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[build-dependencies]
+brotli = { workspace = true }
+
 [dependencies]
 mappa-core = { path = "../core" }
+brotli.workspace = true
 serde_json.workspace = true
 wasm-minimal-protocol = "0.2.1"
