@@ -66,9 +66,11 @@ ready-to-use themes in [`themes/`](https://github.com/hoppjan/typst-mappa-mundi/
 
 ## Gallery
 
-| [Compile-time WASM render](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/gallery/luebeck-wasm.typ) | [Street labels](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/gallery/luebeck-labels.typ) | [Simple example](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/gallery/luebeck.typ) | [Typst-drawn overlay](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/gallery/luebeck-overlay-typst.typ) | [Baked GeoJSON overlay](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/gallery/luebeck-geojson.typ) |
-|---|---|---|---|---|
-| ![Lübeck rendered by the WASM plugin](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/luebeck-wasm.png) | ![Lübeck with place labels and a custom label font](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/luebeck-labels.png) | ![Lübeck basemap](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/luebeck.png) | ![Lübeck with Typst-drawn overlay](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/luebeck-overlay-typst.png) | ![Lübeck with baked overlay](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/luebeck-geojson.png) |
+Two GeoJSON examples, both rendered live at compile time from the Lübeck extract:
+
+| [UNESCO old town](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/gallery/geojson-unesco.typ) | [Bus line 1](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/gallery/geojson-bus.typ) |
+|---|---|
+| ![The three historic parts of Lübeck's old town island](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/geojson-unesco.png) | ![Bus line 1 with its stops](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/geojson-bus.png) |
 
 ## Credits
 
