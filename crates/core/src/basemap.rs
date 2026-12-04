@@ -16,6 +16,7 @@ pub struct Basemap {
 }
 
 impl Basemap {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn open(path: &std::path::Path) -> Result<Self> {
         Ok(Self {
             archive: PmtilesArchive::open(path)?,

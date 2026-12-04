@@ -8,10 +8,11 @@ license.workspace = true
 [dependencies]
 ab_glyph.workspace = true
 anyhow.workspace = true
-brotli-decompressor.workspace = true
-fast_hilbert.workspace = true
-flate2.workspace = true
-ruzstd.workspace = true
+bytes = "1"
+# brotli keeps compatibility with archives not written by `pmtiles
+# extract` (which uses gzip). zstd would link the C library and cannot
+# build for the WASM sandbox.
+pmtiles = { version = "0.28", default-features = false, features = ["brotli"] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

@@ -228,7 +228,7 @@ line.
 
 ## Credits
 
-The map engine's **PMTiles reader and MVT decoder** were originally implemented by [Importantus](https://github.com/Importantus) with the help of **Claude** — this project is built on that foundation. Thank you!
+The map engine's **MVT decoder** was originally implemented by [Importantus](https://github.com/Importantus) with the help of **Claude** — this project is built on that foundation. Thank you! PMTiles archive reading is delegated to the maintained, fuzz-tested [`pmtiles`](https://github.com/stadiamaps/pmtiles-rs) crate (gzip and brotli archives).
 
 ## License
 
