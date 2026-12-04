@@ -2,7 +2,7 @@
 name = "mappa-mundi"
 version = "0.1.0"
 entrypoint = "lib.typ"
-authors = ["Jan Hopp <@hoppjan>"]
+authors = ["Jan Hopp <@hoppjan>", "Sören <@Importantus>"]
 license = "MIT"
 description = "Embed offline maps into your docs and add GeoJSON overlays."
 repository = "https://github.com/hoppjan/typst-mappa-mundi"
