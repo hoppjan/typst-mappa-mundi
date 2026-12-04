@@ -33,7 +33,12 @@ pub fn road_key(class: &str) -> &'static str {
 pub struct Style {
     pub background: String,
     pub landcover_fill: String,
+    /// Per-kind landcover colors (`kind` -> fill), overriding
+    /// `landcover_fill` when the tile feature's kind is listed.
+    pub landcover_kinds: BTreeMap<String, String>,
     pub landuse_fill: String,
+    /// Per-kind landuse colors (`kind` -> fill), overriding `landuse_fill`.
+    pub landuse_kinds: BTreeMap<String, String>,
     pub water_fill: String,
     pub water_line: String,
     pub water_line_width: f64,
@@ -78,9 +83,9 @@ struct ThemeFile {
     #[serde(default = "default_background")]
     background: String,
     #[serde(default = "default_landcover_fill")]
-    landcover: Landcover,
+    landcover: LandSection,
     #[serde(default = "default_landuse_fill")]
-    landuse: Landuse,
+    landuse: LandSection,
     #[serde(default = "default_water")]
     water: Water,
     #[serde(default = "default_buildings_fill")]
@@ -91,13 +96,19 @@ struct ThemeFile {
     labels: LabelEntry,
 }
 
+/// A landcover/landuse section: a default `fill` plus optional per-kind
+/// overrides as `[landuse.park]`, `[landuse.industrial]`, ... — any
+/// Protomaps landuse/landcover kind is accepted (unknown ones are simply
+/// never matched).
 #[derive(Debug, Deserialize)]
-struct Landcover {
+struct LandSection {
     fill: String,
+    #[serde(flatten, default)]
+    kinds: BTreeMap<String, KindFill>,
 }
 
 #[derive(Debug, Deserialize)]
-struct Landuse {
+struct KindFill {
     fill: String,
 }
 
@@ -148,11 +159,11 @@ struct LabelEntry {
 fn default_background() -> String {
     "#f2efe9".into()
 }
-fn default_landcover_fill() -> Landcover {
-    Landcover { fill: "#cdebb0".into() }
+fn default_landcover_fill() -> LandSection {
+    LandSection { fill: "#cdebb0".into(), kinds: BTreeMap::new() }
 }
-fn default_landuse_fill() -> Landuse {
-    Landuse { fill: "#e0dfdf".into() }
+fn default_landuse_fill() -> LandSection {
+    LandSection { fill: "#e0dfdf".into(), kinds: BTreeMap::new() }
 }
 fn default_water() -> Water {
     Water {
@@ -222,6 +233,25 @@ impl Style {
             toml::from_str(s).map_err(|e| anyhow::anyhow!("invalid style TOML: {e}"))?;
         let mut merged = toml::from_str::<toml::Value>(DEFAULT_THEME_TOML)
             .expect("built-in theme must parse");
+        // If the user sets an explicit `fill` for landuse/landcover, the
+        // default theme's per-kind colors are dropped: a theme that asks
+        // for one landuse color (e.g. the grayscale print style) must not
+        // silently keep green parks. Per-kind entries the user specifies
+        // themselves still merge in afterwards.
+        for section in ["landuse", "landcover"] {
+            let user_sets_fill = user
+                .get(section)
+                .and_then(|t| t.get("fill"))
+                .is_some();
+            if user_sets_fill {
+                if let Some(table) = merged
+                    .get_mut(section)
+                    .and_then(|v| v.as_table_mut())
+                {
+                    table.retain(|k, _| k == "fill");
+                }
+            }
+        }
         merge(&mut merged, user);
         let theme: ThemeFile = merged
             .try_into()
@@ -273,10 +303,22 @@ impl Style {
         for (key, r) in &roads {
             check_color(&format!("roads.{key}.stroke"), &r.stroke)?;
         }
+        let mut landcover_kinds = BTreeMap::new();
+        for (kind, entry) in theme.landcover.kinds {
+            check_color(&format!("landcover.{kind}.fill"), &entry.fill)?;
+            landcover_kinds.insert(kind, entry.fill);
+        }
+        let mut landuse_kinds = BTreeMap::new();
+        for (kind, entry) in theme.landuse.kinds {
+            check_color(&format!("landuse.{kind}.fill"), &entry.fill)?;
+            landuse_kinds.insert(kind, entry.fill);
+        }
         Ok(Self {
             background: theme.background,
             landcover_fill: theme.landcover.fill,
+            landcover_kinds,
             landuse_fill: theme.landuse.fill,
+            landuse_kinds,
             water_fill: theme.water.fill,
             water_line: theme.water.line,
             water_line_width: theme.water.line_width,
@@ -336,6 +378,65 @@ fn merge(base: &mut toml::Value, user: toml::Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn default_theme_has_per_kind_landuse_colors() {
+        let s = Style::default_theme().unwrap();
+        assert_eq!(
+            s.landuse_kinds.get("park").map(String::as_str),
+            Some("#9cd3b4")
+        );
+        assert_eq!(
+            s.landcover_kinds.get("farmland").map(String::as_str),
+            Some("#d8efd2")
+        );
+        assert!(!s.landuse_kinds.contains_key("residential"), "unknown kinds absent");
+    }
+
+    #[test]
+    fn explicit_landuse_fill_drops_default_kind_colors() {
+        // Monochrome themes must not silently keep green parks.
+        let s = Style::from_toml_str("[landuse]\nfill = \"#efefef\"\n").unwrap();
+        assert_eq!(s.landuse_fill, "#efefef");
+        assert!(s.landuse_kinds.is_empty(), "default kinds pruned");
+    }
+
+    #[test]
+    fn per_kind_overrides_merge_without_fill() {
+        // No explicit fill: default fill and default kinds stay, the
+        // user's kind overrides apply on top.
+        let s = Style::from_toml_str("[landuse.hospital]\nfill = \"#123456\"\n").unwrap();
+        assert_eq!(s.landuse_fill, "#e0dfdf");
+        assert_eq!(
+            s.landuse_kinds.get("hospital").map(String::as_str),
+            Some("#123456")
+        );
+        assert_eq!(
+            s.landuse_kinds.get("park").map(String::as_str),
+            Some("#9cd3b4")
+        );
+    }
+
+    #[test]
+    fn per_kind_overrides_merge_with_fill() {
+        // Explicit fill prunes the defaults, but the user's own kind
+        // entries still apply on top of it.
+        let s = Style::from_toml_str(
+            "[landuse]\nfill = \"#efefef\"\n[landuse.park]\nfill = \"#123456\"\n",
+        )
+        .unwrap();
+        assert_eq!(s.landuse_fill, "#efefef");
+        assert_eq!(
+            s.landuse_kinds.get("park").map(String::as_str),
+            Some("#123456")
+        );
+        assert_eq!(s.landuse_kinds.len(), 1);
+    }
+
+    #[test]
+    fn invalid_kind_fill_is_rejected() {
+        assert!(Style::from_toml_str("[landuse.park]\nfill = \"green\"\n").is_err());
+    }
 
     #[test]
     fn default_theme_matches_osm_light_palette() {

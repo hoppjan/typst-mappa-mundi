@@ -11,8 +11,90 @@ background = "#f2efe9"   # OSM land
 [landcover]
 fill = "#cdebb0"         # vegetation / parks (openstreetmap-carto green)
 
+# Per-kind landcover colors (Protomaps light palette), overriding the
+# default above for features of that kind.
+[landcover.grassland]
+fill = "#d2efcf"
+[landcover.farmland]
+fill = "#d8efd2"
+[landcover.scrub]
+fill = "#eaefd2"
+[landcover.barren]
+fill = "#fff3d7"
+[landcover.urban_area]
+fill = "#e6e6e6"
+[landcover.glacier]
+fill = "#ffffff"
+
 [landuse]
 fill = "#e0dfdf"         # residential / built-up landuse (OSM gray)
+
+# Per-kind landuse colors (Protomaps light palette), overriding the
+# default above for features of that kind. Setting `[landuse] fill` in a
+# custom theme drops these (monochrome themes), per-kind entries in the
+# custom theme apply on top.
+[landuse.park]
+fill = "#9cd3b4"
+[landuse.national_park]
+fill = "#9cd3b4"
+[landuse.protected_area]
+fill = "#9cd3b4"
+[landuse.nature_reserve]
+fill = "#9cd3b4"
+[landuse.cemetery]
+fill = "#9cd3b4"
+[landuse.golf_course]
+fill = "#9cd3b4"
+[landuse.playground]
+fill = "#9cd3b4"
+[landuse.village_green]
+fill = "#9cd3b4"
+[landuse.allotments]
+fill = "#9cd3b4"
+[landuse.forest]
+fill = "#9cd3b4"
+[landuse.wood]
+fill = "#a0d9a0"
+[landuse.scrub]
+fill = "#99d2bb"
+[landuse.grass]
+fill = "#99d2bb"
+[landuse.glacier]
+fill = "#e7e7e7"
+[landuse.sand]
+fill = "#e2e0d7"
+[landuse.beach]
+fill = "#e8e4d0"
+[landuse.military]
+fill = "#c6dcdc"
+[landuse.naval_base]
+fill = "#c6dcdc"
+[landuse.airfield]
+fill = "#c6dcdc"
+[landuse.zoo]
+fill = "#c6dcdc"
+[landuse.hospital]
+fill = "#e4dad9"
+[landuse.industrial]
+fill = "#d1dde1"
+[landuse.school]
+fill = "#e4ded7"
+[landuse.university]
+fill = "#e4ded7"
+[landuse.college]
+fill = "#e4ded7"
+[landuse.aerodrome]
+fill = "#dadbdf"
+[landuse.pedestrian]
+fill = "#e3e0d4"
+[landuse.dam]
+fill = "#e3e0d4"
+[landuse.pier]
+fill = "#e0e0e0"
+[landuse.runway]
+fill = "#e9e9ed"
+[landuse.taxiway]
+fill = "#e9e9ed"
 
 [water]
 fill = "#aad3df"         # OSM water blue

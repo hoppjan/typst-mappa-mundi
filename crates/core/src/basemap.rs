@@ -246,17 +246,26 @@ pub fn render(
                     match layer.name.as_str() {
                         "landcover" | "park" | "area" => {
                             // OSM carto layer order: landcover (which there
-                            // includes residential landuse) first.
-                            fills.push((
-                                poly_svg(&paths, to_screen, &style.landcover_fill),
-                                0,
-                            ));
+                            // includes residential landuse) first. Per-kind
+                            // colors override the default fill.
+                            let kind = props("kind")
+                                .and_then(MvtValue::as_str)
+                                .unwrap_or("");
+                            let fill = style
+                                .landcover_kinds
+                                .get(kind)
+                                .unwrap_or(&style.landcover_fill);
+                            fills.push((poly_svg(&paths, to_screen, fill), 0));
                         }
                         "landuse" => {
-                            fills.push((
-                                poly_svg(&paths, to_screen, &style.landuse_fill),
-                                0,
-                            ));
+                            let kind = props("kind")
+                                .and_then(MvtValue::as_str)
+                                .unwrap_or("");
+                            let fill = style
+                                .landuse_kinds
+                                .get(kind)
+                                .unwrap_or(&style.landuse_fill);
+                            fills.push((poly_svg(&paths, to_screen, fill), 0));
                         }
                         "waterway" => {
                             lines.push(LineDraw {

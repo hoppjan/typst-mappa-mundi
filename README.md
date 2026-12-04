@@ -149,6 +149,17 @@ Keys not present keep their built-in values. All recognized sections:
 `[roads.minor]`, `[roads.path]`, `[roads.rail]`, `[roads.ferry]`,
 `[roads.other]`, `[labels]`.
 
+Land colors can be set **per kind** with any Protomaps landuse/landcover
+kind as a sub-table carrying a `fill` — e.g. `[landuse.park]`,
+`[landuse.hospital]`, `[landcover.farmland]` — which overrides the
+default fill for features of that kind. Setting `[landuse] fill` (or
+`[landcover] fill`) explicitly drops the default per-kind colors, so
+monochrome themes stay monochrome; per-kind entries in the custom theme
+still apply on top. The default theme distinguishes parks and forests
+(`#9cd3b4`), hospital (`#e4dad9`), industrial (`#d1dde1`), school
+(`#e4ded7`), beach, zoo, aerodrome, pedestrian, runway and the
+landcover kinds (grassland, farmland, scrub, barren, urban_area).
+
 The repository contains an example theme,
 [`themes/grayscale-print.toml`](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/themes/grayscale-print.toml):
 the same map as a more minimal black-and-white style.
