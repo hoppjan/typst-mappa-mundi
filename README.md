@@ -15,6 +15,11 @@ Draw GeoJSON overlays (RFC 7946) on your maps for sights and routes.
 )
 ```
 
+> **New to mappa-mundi?** The [manual](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/docs/manual.pdf)
+> ([source](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/docs/manual.typ))
+> walks through every feature with rendered examples, followed by the full
+> `#map` and CLI references.
+
 ## How to get the raw map data
 
 You need a PMTiles file of the region:
