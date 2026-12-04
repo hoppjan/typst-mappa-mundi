@@ -213,34 +213,51 @@ pub fn render(
                             .collect(),
                     };
                     if paths.is_empty() {
-                        // Point layers (place names).
+                        // Point layers (place names, water-body labels).
                         if let MvtGeom::Point(pts) = &feature.geom {
                             let name = props("name").and_then(MvtValue::as_str).unwrap_or("");
                             if !name.is_empty()
-                                && matches!(layer.name.as_str(), "places" | "place")
+                                && matches!(layer.name.as_str(), "places" | "place" | "water")
                             {
                                 let kind = props("kind_detail")
                                     .or_else(|| props("kind"))
                                     .or_else(|| props("class"))
                                     .and_then(MvtValue::as_str)
                                     .unwrap_or("");
-                                if matches!(
-                                    kind,
-                                    "city" | "town" | "municipality" | "borough" | "suburb"
-                                ) {
-                                    if let Some(&(px, py)) = pts.first() {
-                                        let w = (tx as f64 + px / layer.extent) / scale;
-                                        let h = (ty as f64 + py / layer.extent) / scale;
-                                        let (sx, sy) = to_screen((w, h));
-                                        label_candidates.push(Label {
-                                            text: name.to_string(),
-                                            sx,
-                                            sy,
-                                            angle: 0.0,
-                                            priority: 1,
-                                            kind: LabelKind::Place,
-                                        });
+                                let label_kind = match (layer.name.as_str(), kind) {
+                                    ("water", _) => LabelKind::Water,
+                                    (_, "city" | "town" | "municipality" | "borough" | "suburb" | "neighbourhood") => LabelKind::Place,
+                                    _ => {
+                                        continue;
                                     }
+                                };
+                                // Respect the feature's own zoom gate (the
+                                // tiles carry min_zoom per feature — the
+                                // same data maplibre's symbol layers use).
+                                let min_zoom = props("min_zoom")
+                                    .and_then(MvtValue::as_f64)
+                                    .unwrap_or(0.0);
+                                if (zoom as f64) < min_zoom {
+                                    continue;
+                                }
+                                if let Some(&(px, py)) = pts.first() {
+                                    let w = (tx as f64 + px / layer.extent) / scale;
+                                    let h = (ty as f64 + py / layer.extent) / scale;
+                                    let (sx, sy) = to_screen((w, h));
+                                    let priority = match label_kind {
+                                        LabelKind::Water => 1,
+                                        // Cities above suburbs.
+                                        LabelKind::Place => if kind == "city" || kind == "town" { 3 } else { 2 },
+                                        _ => 2,
+                                    };
+                                    label_candidates.push(Label {
+                                        text: name.to_string(),
+                                        sx,
+                                        sy,
+                                        angle: 0.0,
+                                        priority,
+                                        kind: label_kind,
+                                    });
                                 }
                             }
                         }
@@ -254,21 +271,15 @@ pub fn render(
                             let kind = props("kind")
                                 .and_then(MvtValue::as_str)
                                 .unwrap_or("");
-                            let fill = style
-                                .landcover_kinds
-                                .get(kind)
-                                .unwrap_or(&style.landcover_fill);
-                            fills.push((poly_svg(&paths, to_screen, fill), 0));
+                            let area = style.landcover_for(kind);
+                            fills.push((poly_svg(&paths, to_screen, &area.fill, area.opacity), 0));
                         }
                         "landuse" => {
                             let kind = props("kind")
                                 .and_then(MvtValue::as_str)
                                 .unwrap_or("");
-                            let fill = style
-                                .landuse_kinds
-                                .get(kind)
-                                .unwrap_or(&style.landuse_fill);
-                            fills.push((poly_svg(&paths, to_screen, fill), 0));
+                            let area = style.landuse_for(kind);
+                            fills.push((poly_svg(&paths, to_screen, &area.fill, area.opacity), 0));
                         }
                         "waterway" => {
                             lines.push(LineDraw {
@@ -278,6 +289,7 @@ pub fn render(
                                     &style.water_line,
                                     style.water_line_width,
                                     None,
+                                    1.0,
                                 ),
                                 width: style.water_line_width,
                                 order: 0,
@@ -298,7 +310,10 @@ pub fn render(
                             // kind (river > canal > stream).
                             match &feature.geom {
                                 mvt::MvtGeom::Polygon(_) => {
-                                    fills.push((poly_svg(&paths, to_screen, &style.water_fill), 1));
+                                    fills.push((
+                                        poly_svg(&paths, to_screen, &style.water_fill, 1.0),
+                                        1,
+                                    ));
                                 }
                                 mvt::MvtGeom::Line(_) => {
                                     let width = match props("kind")
@@ -317,6 +332,7 @@ pub fn render(
                                             &style.water_fill,
                                             width,
                                             None,
+                                            1.0,
                                         ),
                                         width,
                                         order: 0,
@@ -327,12 +343,29 @@ pub fn render(
                         }
                         "buildings" | "building" => {
                             fills.push((
-                                poly_svg(&paths, to_screen, &style.buildings_fill),
+                                poly_svg(&paths, to_screen, &style.buildings_fill, style.buildings_opacity),
                                 2,
                             ));
                         }
                         "transportation" | "roads" => {
                             let road = style.road(class);
+                            // Casing first (a wider stroke under the road,
+                            // the Protomaps look); roads draw after
+                            // waterways, all casings before all roads.
+                            if let Some(casing) = &road.casing {
+                                lines.push(LineDraw {
+                                    svg: line_svg(
+                                        &paths,
+                                        to_screen,
+                                        casing,
+                                        road.width + 2.0 * road.casing_extra,
+                                        None,
+                                        1.0,
+                                    ),
+                                    width: road.width + 2.0 * road.casing_extra,
+                                    order: 1,
+                                });
+                            }
                             lines.push(LineDraw {
                                 svg: line_svg(
                                     &paths,
@@ -340,9 +373,10 @@ pub fn render(
                                     &road.stroke,
                                     road.width,
                                     road.dash.as_deref(),
+                                    road.opacity,
                                 ),
                                 width: road.width,
-                                order: 1,
+                                order: 2,
                             });
                             // Name labels for any named road — but only
                             // from the configured zoom on: at the levels
@@ -421,16 +455,19 @@ pub fn render(
         }
     }
 
-    // Labels: deduped across tiles, bounded by the roads/places caps, and
-    // drawn unclipped ABOVE all tiles — a label anchored in tile A must not
-    // be cut at A's edge (the dedupe would stop tile B from completing it)
-    // nor overdrawn by later tiles' fills.
+    // Labels: collision-detected, capped, and drawn unclipped ABOVE all
+    // tiles — a label anchored in tile A must not be cut at A's edge nor
+    // overdrawn by later tiles' fills. Maplibre-style: candidates are
+    // priority-ordered and greedily accepted; a candidate overlapping an
+    // accepted label's box is dropped (same-text dedupe falls out of the
+    // overlap test naturally).
     label_candidates.sort_by(|a, b| {
         (b.priority, b.text.clone()).cmp(&(a.priority, a.text.clone()))
     });
-    let mut seen_labels: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut occupied: Vec<(f64, f64, f64, f64)> = Vec::new();
     let mut roads_seen = 0usize;
     let mut places_seen = 0usize;
+    let mut water_seen = 0usize;
     // Screen extent of the map: labels anchored outside (their text pokes
     // in from the edge, half-cut) are dropped.
     let (ex0, ey0) = to_screen((viewport.min_x, viewport.max_y));
@@ -439,7 +476,11 @@ pub fn render(
     let (y_lo, y_hi) = (ey0.min(ey1), ey0.max(ey1));
     let edge = 8.0;
     for label in &label_candidates {
-        if !seen_labels.insert(label.text.clone()) {
+        let bbox = label.bbox(&style.labels, font);
+        if occupied
+            .iter()
+            .any(|o| bbox.0 < o.2 && bbox.2 > o.0 && bbox.1 < o.3 && bbox.3 > o.1)
+        {
             continue;
         }
         if label.sx < x_lo - edge
@@ -462,7 +503,14 @@ pub fn render(
                 }
                 places_seen += 1;
             }
+            LabelKind::Water => {
+                if water_seen >= style.labels.max_water {
+                    continue;
+                }
+                water_seen += 1;
+            }
         }
+        occupied.push(bbox);
         body.push_str(&label.render(&style.labels, font));
     }
 
@@ -490,6 +538,7 @@ struct LineDraw {
 enum LabelKind {
     Road,
     Place,
+    Water,
 }
 
 #[derive(Debug)]
@@ -512,9 +561,10 @@ impl Label {
         } else if angle < -90.0 {
             angle += 180.0;
         }
-        let (size, fill, offset_y) = match self.kind {
-            LabelKind::Place => (labels.place_size, &labels.place_color, -6.0),
-            LabelKind::Road => (labels.road_size, &labels.road_color, 0.0),
+        let (size, fill, halo, offset_y) = match self.kind {
+            LabelKind::Place => (labels.place_size, &labels.place_color, &labels.place_halo, -6.0),
+            LabelKind::Road => (labels.road_size, &labels.road_color, &labels.halo, 0.0),
+            LabelKind::Water => (labels.water_size, &labels.water_color, &labels.water_halo, 0.0),
         };
         let Some(glyphs) = GlyphPaths::new(size, font) else {
             return String::new();
@@ -527,9 +577,37 @@ impl Label {
                 Anchor::Middle,
                 angle,
                 fill,
-                Some(&labels.halo),
+                Some(halo),
             )
             .unwrap_or_default()
+    }
+
+    /// Screen-space bounding box (axis-aligned, conservative for rotated
+    /// labels) — the basis for the collision check.
+    fn bbox(&self, labels: &crate::style::LabelStyle, font: &ab_glyph::FontArc) -> (f64, f64, f64, f64) {
+        use crate::glyphpath::GlyphPaths;
+        let (size, offset_y) = match self.kind {
+            LabelKind::Place => (labels.place_size, -6.0),
+            LabelKind::Road => (labels.road_size, 0.0),
+            LabelKind::Water => (labels.water_size, 0.0),
+        };
+        let w = GlyphPaths::new(size, font)
+            .map(|g| g.width(&self.text))
+            .unwrap_or(0.0)
+            .max(size);
+        let h = size * 1.25;
+        let (cx, cy) = (self.sx, self.sy + offset_y);
+        let (rw, rh) = (
+            w * self.angle.to_radians().cos().abs() + h * self.angle.to_radians().sin().abs(),
+            w * self.angle.to_radians().sin().abs() + h * self.angle.to_radians().cos().abs(),
+        );
+        let pad = 1.0;
+        (
+            cx - rw / 2.0 - pad,
+            cy - rh / 2.0 - pad,
+            cx + rw / 2.0 + pad,
+            cy + rh / 2.0 + pad,
+        )
     }
 }
 
@@ -553,6 +631,7 @@ fn poly_svg(
     paths: &[Vec<(f64, f64)>],
     to_screen: &dyn Fn((f64, f64)) -> (f64, f64),
     color: &str,
+    opacity: f64,
 ) -> String {
     let mut d = String::new();
     for path in paths {
@@ -572,15 +651,22 @@ fn poly_svg(
     if d.is_empty() {
         return String::new();
     }
-    format!("<path d=\"{d}\" fill=\"{color}\" fill-rule=\"evenodd\" stroke=\"none\"/>")
+    let opacity = if opacity < 1.0 {
+        format!(" fill-opacity=\"{opacity:.2}\"")
+    } else {
+        String::new()
+    };
+    format!("<path d=\"{d}\" fill=\"{color}\"{opacity} fill-rule=\"evenodd\" stroke=\"none\"/>")
 }
 
+#[allow(clippy::too_many_arguments)]
 fn line_svg(
     paths: &[Vec<(f64, f64)>],
     to_screen: &dyn Fn((f64, f64)) -> (f64, f64),
     color: &str,
     width: f64,
     dash: Option<&str>,
+    opacity: f64,
 ) -> String {
     let mut d = String::new();
     for path in paths {
@@ -602,8 +688,13 @@ fn line_svg(
     let dash_attr = dash
         .map(|d| format!(" stroke-dasharray=\"{d}\""))
         .unwrap_or_default();
+    let opacity_attr = if opacity < 1.0 {
+        format!(" stroke-opacity=\"{opacity:.2}\"")
+    } else {
+        String::new()
+    };
     format!(
-        "<path d=\"{d}\" fill=\"none\" stroke=\"{color}\" stroke-width=\"{width:.2}\" stroke-linejoin=\"round\" stroke-linecap=\"round\"{dash_attr}/>"
+        "<path d=\"{d}\" fill=\"none\" stroke=\"{color}\" stroke-width=\"{width:.2}\" stroke-linejoin=\"round\" stroke-linecap=\"round\"{dash_attr}{opacity_attr}/>"
     )
 }
 
