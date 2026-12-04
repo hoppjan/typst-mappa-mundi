@@ -74,6 +74,9 @@ pub struct RoadStyle {
 pub struct LabelStyle {
     pub road_color: String,
     pub place_color: String,
+    /// Sub-place label color (suburbs, neighbourhoods — Protomaps renders
+    /// them a step lighter than cities).
+    pub subplace_color: String,
     /// Halo color for road labels.
     pub halo: String,
     /// Halo color for place labels (Protomaps uses a warmer gray there).
@@ -177,11 +180,14 @@ struct RoadEntry {
 }
 
 #[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "kebab-case")]
 struct LabelEntry {
     #[serde(default = "default_road_color")]
     road_color: String,
     #[serde(default = "default_place_color")]
     place_color: String,
+    #[serde(default = "default_subplace_color")]
+    subplace_color: String,
     #[serde(default = "default_halo")]
     halo: String,
     #[serde(default = "default_place_halo")]
@@ -236,6 +242,9 @@ fn default_road_color() -> String {
 }
 fn default_place_color() -> String {
     "#333333".into()
+}
+fn default_subplace_color() -> String {
+    "#8f8f8f".into()
 }
 fn default_halo() -> String {
     "#ffffff".into()
@@ -382,6 +391,7 @@ impl Style {
             }
         }
         for (what, c) in [
+            ("labels.subplace-color", &labels.subplace_color),
             ("labels.halo", &labels.halo),
             ("labels.place-halo", &labels.place_halo),
             ("labels.water-color", &labels.water_color),
@@ -414,6 +424,7 @@ impl Style {
             labels: LabelStyle {
                 road_color: labels.road_color,
                 place_color: labels.place_color,
+                subplace_color: labels.subplace_color,
                 halo: labels.halo,
                 place_halo: labels.place_halo,
                 road_size: labels.road_size,

@@ -1,0 +1,186 @@
+# The Protomaps "grayscale" basemap flavor (maps.protomaps.com), ported to
+# mappa-mundi's theme schema from
+# https://github.com/protomaps/basemaps/blob/main/styles/src/flavors.ts.
+#
+# A theme replaces any subset of the built-in default — but an explicit
+# `[landuse]`/`[landcover]` `fill` also prunes the default theme's per-kind
+# colors, so each flavor below re-declares its own land colors.
+#
+# All colors are #rrggbb. Road widths/label sizes inherit the (print-tuned)
+# defaults; only colors and opacities differ per flavor.
+
+background = "#cccccc"
+
+[landcover]
+fill = "#c2c2c2"
+
+[landuse]
+fill = "#cccccc"
+
+
+[landcover.grassland]
+fill = "#c2c2c2"
+
+[landcover.farmland]
+fill = "#c2c2c2"
+
+[landcover.scrub]
+fill = "#c2c2c2"
+
+[landcover.barren]
+fill = "#c2c2c2"
+
+[landcover.urban_area]
+fill = "#b3b3b3"
+
+[landcover.glacier]
+fill = "#d2d2d2"
+
+[landuse.park]
+fill = "#c2c2c2"
+
+[landuse.national_park]
+fill = "#c2c2c2"
+
+[landuse.protected_area]
+fill = "#c2c2c2"
+
+[landuse.nature_reserve]
+fill = "#c2c2c2"
+
+[landuse.cemetery]
+fill = "#c2c2c2"
+
+[landuse.golf_course]
+fill = "#c2c2c2"
+
+[landuse.playground]
+fill = "#c2c2c2"
+
+[landuse.village_green]
+fill = "#c2c2c2"
+
+[landuse.allotments]
+fill = "#c2c2c2"
+
+[landuse.forest]
+fill = "#c2c2c2"
+
+[landuse.wood]
+fill = "#c2c2c2"
+
+[landuse.scrub]
+fill = "#c2c2c2"
+
+[landuse.grass]
+fill = "#c2c2c2"
+
+[landuse.grassland]
+fill = "#c2c2c2"
+
+[landuse.glacier]
+fill = "#d2d2d2"
+
+[landuse.sand]
+fill = "#d2d2d2"
+
+[landuse.beach]
+fill = "#d2d2d2"
+
+[landuse.military]
+fill = "#bfbfbf"
+
+[landuse.naval_base]
+fill = "#bfbfbf"
+
+[landuse.airfield]
+fill = "#bfbfbf"
+
+[landuse.zoo]
+fill = "#c7c7c7"
+
+[landuse.hospital]
+fill = "#d0d0d0"
+
+[landuse.industrial]
+fill = "#c6c6c6"
+
+[landuse.school]
+fill = "#d0d0d0"
+
+[landuse.university]
+fill = "#d0d0d0"
+
+[landuse.college]
+fill = "#d0d0d0"
+
+[landuse.aerodrome]
+fill = "#c9c9c9"
+
+[landuse.pedestrian]
+fill = "#c4c4c4"
+
+[landuse.dam]
+fill = "#c4c4c4"
+
+[landuse.pier]
+fill = "#b8b8b8"
+
+[landuse.runway]
+fill = "#f5f5f5"
+
+[landuse.taxiway]
+fill = "#f5f5f5"
+
+[water]
+fill = "#a3a3a3"
+line = "#a3a3a3"
+# line-width inherits the default (0.6)
+
+[buildings]
+fill = "#e0e0e0"
+opacity = 0.5
+
+# Roads: Protomaps colors with the default's print-tuned widths.
+[roads.motorway]
+stroke = "#ebebeb"
+casing = "#cccccc"
+
+[roads.primary]
+stroke = "#ebebeb"
+casing = "#cccccc"
+
+[roads.secondary]
+stroke = "#ebebeb"
+casing = "#cccccc"
+
+[roads.tertiary]
+stroke = "#ebebeb"
+casing = "#cccccc"
+
+[roads.minor]
+stroke = "#e0e0e0"
+casing = "#cccccc"
+
+[roads.path]
+stroke = "#e0e0e0"
+
+[roads.rail]
+stroke = "#f5f5f5"
+opacity = 0.5
+
+[roads.ferry]
+stroke = "#a3a3a3"
+
+[roads.other]
+stroke = "#e0e0e0"
+casing = "#cccccc"
+
+[labels]
+road-color = "#999999"
+halo = "#e0e0e0"
+place-color = "#474747"
+place-halo = "#cccccc"
+subplace-color = "#7a7a7a"
+water-color = "#7a7a7a"
+water-halo = "#a3a3a3"

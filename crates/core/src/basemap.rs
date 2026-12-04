@@ -257,6 +257,7 @@ pub fn render(
                                         angle: 0.0,
                                         priority,
                                         kind: label_kind,
+                                        subplace: matches!(kind, "suburb" | "neighbourhood" | "quarter" | "macrohood"),
                                     });
                                 }
                             }
@@ -397,6 +398,7 @@ pub fn render(
                                         angle,
                                         priority: road.label_priority,
                                         kind: LabelKind::Road,
+                                        subplace: false,
                                     });
                                 }
                             }
@@ -414,6 +416,7 @@ pub fn render(
                                         angle,
                                         priority: 2,
                                         kind: LabelKind::Road,
+                                        subplace: false,
                                     });
                                 }
                             }
@@ -549,6 +552,9 @@ struct Label {
     angle: f64,
     priority: u8,
     kind: LabelKind,
+    /// Sub-place (suburb/neighbourhood): Protomaps renders these a step
+    /// lighter than city labels.
+    subplace: bool,
 }
 
 impl Label {
@@ -562,6 +568,9 @@ impl Label {
             angle += 180.0;
         }
         let (size, fill, halo, offset_y) = match self.kind {
+            LabelKind::Place if self.subplace => {
+                (labels.place_size, &labels.subplace_color, &labels.place_halo, -6.0)
+            }
             LabelKind::Place => (labels.place_size, &labels.place_color, &labels.place_halo, -6.0),
             LabelKind::Road => (labels.road_size, &labels.road_color, &labels.halo, 0.0),
             LabelKind::Water => (labels.water_size, &labels.water_color, &labels.water_halo, 0.0),

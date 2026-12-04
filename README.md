@@ -121,11 +121,6 @@ resolved viewport in the SVG and the package reads it back, so overlays line
 up without passing `bbox`/`center` (those are honored only for SVGs from
 other tools).
 
-### Themes
-
-The built-in default theme is a **light-mode style in the look of
-OpenStreetMap's standard map**.
-
 A custom theme replaces any subset of the default and is passed as
 `style-toml`:
 
@@ -167,9 +162,28 @@ still apply on top. The default theme distinguishes parks and forests
 (`#e4ded7`), beach, zoo, aerodrome, pedestrian, runway and the
 landcover kinds (grassland, farmland, scrub, barren, urban_area).
 
-The repository contains an example theme,
-[`themes/grayscale-print.toml`](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/themes/grayscale-print.toml):
-the same map as a more minimal black-and-white style.
+## Themes
+
+The built-in default theme **is** the light flavor. The repository ships
+the other Protomaps flavors as ready-to-use themes in
+[`themes/`](https://github.com/hoppjan/typst-mappa-mundi/tree/v0.1.0/themes):
+`dark.toml`, `white.toml`, `grayscale.toml`, `black.toml` (the data-viz
+flavors) and `grayscale-print.toml` (a black-and-white laser-print style).
+
+![The themes: light, dark, white, grayscale, black](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/themes.png)
+
+Use them via `style-toml` (bytes or string):
+
+```typst
+#map(
+  source: read("region.pmtiles", encoding: none),
+  bbox: (10.662, 53.848, 10.712, 53.880),
+  width: 10cm,
+  style-toml: read("themes/dark.toml", encoding: none),
+)
+```
+
+or with the CLI: `--style themes/dark.toml`.
 
 ## Gallery
 
