@@ -35,6 +35,13 @@ You need a PMTiles file of the region:
 
 Keep the cut small (a city or district) so compiles stay fast.
 
+Protomaps builds end at zoom 15, which is already generalized (e.g.
+buildings average ~4 vertices). For large print scales, tile your own
+`.osm.pbf` with [tilemaker](https://github.com/systemed/tilemaker) up to
+z16–z18 instead — mappa-mundi automatically renders from the deepest
+zoom the extract offers (the tile-count budget selects lower zooms for
+wide views).
+
 ## Usage
 
 ### Rendering in your Typst project

@@ -119,12 +119,14 @@ pub fn render(
     to_screen: &dyn Fn((f64, f64)) -> (f64, f64),
     font: &ab_glyph::FontArc,
 ) -> Result<BasemapRender> {
-    // Zoom selection: highest zoom <= min(maxzoom, 15) that covers the
-    // viewport with <= 128 tiles (at least min_zoom). The budget is generous:
-    // Protomaps' low-zoom water is aggressively generalized, which can flood
-    // land between river meanders — a higher zoom renders it correctly, and
-    // the tiles come from a local extract.
-    let z_cap = basemap.max_zoom().min(15).max(basemap.min_zoom());
+    // Zoom selection: the deepest zoom the extract offers that covers the
+    // viewport with <= 128 tiles (at least min_zoom). The tile budget is the
+    // only ceiling — wide views fall back to lower, generalized zooms, while
+    // small views (the common case for print) use the extract's deepest
+    // level. Protomaps extracts end at z15 (the planet build ships no more,
+    // map viewers fake deeper levels by overzooming); extracts built with
+    // tilemaker from .osm.pbf go deeper and render with full detail.
+    let z_cap = basemap.max_zoom().max(basemap.min_zoom());
     let mut zoom = basemap.min_zoom();
     let mut best_count = u32::MAX;
     for z in (basemap.min_zoom()..=z_cap).rev() {
