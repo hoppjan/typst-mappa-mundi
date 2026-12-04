@@ -118,44 +118,51 @@ impl GlyphPaths {
                     gy - p.y as f64 * sf.vertical as f64,
                 )
             };
-            let mut start: Option<(f64, f64)> = None;
+            let mut open = false;
+            let mut prev: Option<(f64, f64)> = None;
             for curve in &outline.curves {
+                // A new contour starts where the previous segment did not
+                // end; ab_glyph's outline is a flat list across all contours
+                // of the glyph. Each contour becomes its own `M … Z` subpath,
+                // so counters (holes) render correctly with the nonzero fill
+                // rule.
+                let (a, b) = match curve {
+                    OutlineCurve::Line(a, b) => (*a, *b),
+                    OutlineCurve::Quad(a, _, b) => (*a, *b),
+                    OutlineCurve::Cubic(a, _, _, b) => (*a, *b),
+                };
+                let (ax, ay) = pt(a);
+                let new_contour = !prev
+                    .map(|(px, py)| (ax - px).abs() < 1e-6 && (ay - py).abs() < 1e-6)
+                    .unwrap_or(false);
+                if new_contour {
+                    if open {
+                        d.push_str("Z ");
+                    }
+                    let _ = write!(d, "M{ax:.2} {ay:.2} ");
+                    open = true;
+                }
                 match curve {
-                    OutlineCurve::Line(a, b) => {
-                        let (ax, ay) = pt(*a);
+                    OutlineCurve::Line(_, b) => {
                         let (bx, by) = pt(*b);
-                        if start.is_none() {
-                            let _ = write!(d, "M{ax:.2} {ay:.2} ");
-                            start = Some((ax, ay));
-                        }
                         let _ = write!(d, "L{bx:.2} {by:.2} ");
                     }
-                    OutlineCurve::Quad(a, c1, b) => {
-                        let (ax, ay) = pt(*a);
+                    OutlineCurve::Quad(_, c1, b) => {
                         let (cx, cy) = pt(*c1);
                         let (bx, by) = pt(*b);
-                        if start.is_none() {
-                            let _ = write!(d, "M{ax:.2} {ay:.2} ");
-                            start = Some((ax, ay));
-                        }
                         let _ = write!(d, "Q{cx:.2} {cy:.2} {bx:.2} {by:.2} ");
                     }
-                    OutlineCurve::Cubic(a, c1, c2, b) => {
-                        let (ax, ay) = pt(*a);
+                    OutlineCurve::Cubic(_, c1, c2, b) => {
                         let (c1x, c1y) = pt(*c1);
                         let (c2x, c2y) = pt(*c2);
                         let (bx, by) = pt(*b);
-                        if start.is_none() {
-                            let _ = write!(d, "M{ax:.2} {ay:.2} ");
-                            start = Some((ax, ay));
-                        }
-                        let _ = write!(d, "C{c1x:.2} {c1y:.2} {c2x:.2} {c2y:.2} {bx:.2} {by:.2} ");
+                        let _ =
+                            write!(d, "C{c1x:.2} {c1y:.2} {c2x:.2} {c2y:.2} {bx:.2} {by:.2} ");
                     }
                 }
+                prev = Some(pt(b));
             }
-            // Close the contour (TTF outlines are closed).
-            if let Some((sx, sy)) = start.take() {
-                let _ = write!(d, "L{sx:.2} {sy:.2} ");
+            if open {
                 d.push_str("Z ");
             }
         }
