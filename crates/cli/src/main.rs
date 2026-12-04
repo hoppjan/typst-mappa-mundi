@@ -68,6 +68,11 @@ struct RenderArgs {
     #[arg(long)]
     style: Option<PathBuf>,
 
+    /// TTF/OTF file for map-feature labels (street and place names, scale
+    /// bar, attribution). Defaults to the bundled DejaVu Sans Mono.
+    #[arg(long = "label-font", value_name = "FILE")]
+    label_font: Option<PathBuf>,
+
     /// Skip baking overlays into the SVG; the Typst package draws them as
     /// vector curves instead (styled per feature via simplestyle properties).
     #[arg(long)]
@@ -224,6 +229,14 @@ fn run_render(args: RenderArgs) -> Result<()> {
     } else {
         None
     };
+    /// DejaVu Sans Mono, bundled so the CLI works without any font files.
+    static DEFAULT_LABEL_FONT: &[u8] = include_bytes!("../../core/fonts/DejaVuSansMono.ttf");
+
+    let label_font = match &args.label_font {
+        Some(path) => std::fs::read(path)
+            .with_context(|| format!("could not read label font {:?}", path))?,
+        None => DEFAULT_LABEL_FONT.to_vec(),
+    };
     let spec = MapSpec {
         width_pt,
         height_pt,
@@ -231,6 +244,7 @@ fn run_render(args: RenderArgs) -> Result<()> {
         style,
         overlay,
         attribution: args.attribution.clone(),
+        label_font,
     };
 
     let zoom_override = if bbox.is_some() { None } else { Some(args.zoom) };

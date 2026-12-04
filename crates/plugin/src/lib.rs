@@ -2,8 +2,9 @@
 //! vector extract to SVG bytes at compile time — no CLI, no network, fully
 //! offline and deterministic.
 //!
-//! Protocol: `render(pmtiles: bytes, config: bytes) -> bytes`, where the
-//! config is a JSON object:
+//! Protocol: `render(pmtiles: bytes, font: bytes, config: bytes) -> bytes`,
+//! where `font` are raw TTF/OTF bytes for map-feature labels and the config
+//! is a JSON object:
 //!
 //! ```json
 //! {
@@ -41,7 +42,10 @@ fn num(v: &Value, key: &str) -> Option<f64> {
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_func)]
-pub fn render(pmtiles: &[u8], config: &[u8]) -> Result<Vec<u8>, String> {
+pub fn render(pmtiles: &[u8], font: &[u8], config: &[u8]) -> Result<Vec<u8>, String> {
+    if font.is_empty() {
+        return Err("mappa: label font must be non-empty TTF/OTF bytes".into());
+    }
     let cfg: Value = serde_json::from_slice(config)
         .map_err(|e| format!("mappa: invalid config JSON: {e}"))?;
 
@@ -117,6 +121,7 @@ pub fn render(pmtiles: &[u8], config: &[u8]) -> Result<Vec<u8>, String> {
         style,
         overlay: None,
         attribution,
+        label_font: font.to_vec(),
     };
     let out = render_svg(Some(&basemap), zoom_override, &spec)
         .map_err(|e| format!("mappa: render: {e}"))?;

@@ -1,32 +1,16 @@
 //! Text output as SVG paths (outline glyphs) — independent of installed
 //! fonts and therefore fully deterministic.
 //!
-//! Font source: DejaVu Sans Mono (TTF, TrueType outlines). The font is
-//! deflate-compressed at build time (`build.rs`) and decompressed once on
-//! first use, keeping the binary small (see LICENSE-DejaVu / `fonts/LICENSE`).
+//! The font is not baked into this crate: callers supply TTF/OTF bytes per
+//! render (`MapSpec::label_font`). The CLI embeds DejaVu Sans Mono as its
+//! default, and the Typst package passes the font file bundled next to it —
+//! so the WASM plugin needs no embedded font and the label typeface is
+//! user-selectable (see `fonts/LICENSE` for licensing).
 
 use ab_glyph::{
     Font as _, FontArc, Glyph, GlyphId, OutlineCurve, PxScale, PxScaleFont, ScaleFont as _,
 };
-use flate2::read::DeflateDecoder;
 use std::fmt::Write as _;
-use std::io::Read as _;
-use std::sync::OnceLock;
-
-static REGULAR: OnceLock<FontArc> = OnceLock::new();
-
-/// The bundled font, deflate-compressed by `build.rs`.
-static REGULAR_TTF: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/DejaVuSansMono.ttf.deflate"));
-
-fn load() -> &'static FontArc {
-    REGULAR.get_or_init(|| {
-        let mut raw = Vec::new();
-        DeflateDecoder::new(REGULAR_TTF)
-            .read_to_end(&mut raw)
-            .expect("bundled font decompresses");
-        FontArc::try_from_vec(raw).expect("bundled font parses")
-    })
-}
 
 #[derive(Clone, Copy)]
 pub enum Anchor {
@@ -37,14 +21,15 @@ pub enum Anchor {
 
 /// Renders text as SVG path elements.
 pub struct GlyphPaths {
-    font: &'static FontArc,
+    font: FontArc,
     scaled: PxScaleFont<FontArc>,
     size: f64,
 }
 
 impl GlyphPaths {
-    pub fn new(size: f64) -> Option<Self> {
-        let font = load();
+    /// `font` are raw TTF/OTF bytes; invalid fonts return `None` (the caller
+    /// decides whether that is an error or means "skip labels").
+    pub fn new(size: f64, font: &FontArc) -> Option<Self> {
         let px = PxScale {
             x: size as f32,
             y: size as f32,
@@ -53,7 +38,11 @@ impl GlyphPaths {
             font: font.clone(),
             scale: px,
         };
-        Some(Self { font, scaled, size })
+        Some(Self {
+            font: font.clone(),
+            scaled,
+            size,
+        })
     }
 
     fn layout(&self, text: &str) -> Option<(Vec<Glyph>, f64)> {
@@ -188,9 +177,14 @@ impl GlyphPaths {
 mod tests {
     use super::*;
 
+    fn test_font() -> FontArc {
+        FontArc::try_from_slice(include_bytes!("../fonts/DejaVuSansMono.ttf"))
+            .expect("bundled font parses")
+    }
+
     #[test]
     fn loads_dejavu_and_renders() {
-        let glyphs = GlyphPaths::new(7.0).expect("bundled font loads");
+        let glyphs = GlyphPaths::new(7.0, &test_font()).expect("bundled font loads");
         let svg = glyphs
             .render("Test", 10.0, 10.0, Anchor::Middle, 0.0, "#000000", Some("#ffffff"))
             .expect("glyphs for ASCII");
@@ -200,8 +194,30 @@ mod tests {
     }
 
     #[test]
+    fn custom_font_changes_the_output() {
+        // Any valid TTF must work: render with the Bold face and check the
+        // outlines differ from the Regular ones.
+        let bold = FontArc::try_from_slice(include_bytes!("../fonts/DejaVuSansMono-Bold.ttf"))
+            .expect("bold font parses");
+        let g = GlyphPaths::new(7.0, &bold).expect("bold font loads");
+        let svg = g
+            .render("Test", 10.0, 10.0, Anchor::Start, 0.0, "#000000", None)
+            .expect("glyphs for ASCII");
+        let regular = GlyphPaths::new(7.0, &test_font())
+            .expect("regular font loads")
+            .render("Test", 10.0, 10.0, Anchor::Start, 0.0, "#000000", None)
+            .unwrap();
+        assert!(svg != regular, "a custom TTF must change the glyph paths");
+    }
+
+    #[test]
+    fn invalid_font_bytes_are_rejected() {
+        assert!(FontArc::try_from_vec(b"not a font".to_vec()).is_err());
+    }
+
+    #[test]
     fn spaces_have_no_outline() {
-        let glyphs = GlyphPaths::new(7.0).unwrap();
+        let glyphs = GlyphPaths::new(7.0, &test_font()).unwrap();
         assert!(glyphs.width(" ") > 0.0);
         assert!(glyphs.render(" ", 0.0, 0.0, Anchor::Start, 0.0, "#000", None).is_none());
     }

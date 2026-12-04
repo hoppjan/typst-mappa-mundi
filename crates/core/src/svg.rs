@@ -9,7 +9,8 @@ use crate::geojson::{
 use crate::glyphpath::{Anchor, GlyphPaths};
 use crate::mercator;
 use crate::style::Style;
-use anyhow::Result;
+use ab_glyph::FontArc;
+use anyhow::{Result, anyhow};
 use std::fmt::Write as _;
 
 /// Everything needed to compose one map.
@@ -25,6 +26,11 @@ pub struct MapSpec {
     pub overlay: Option<Overlay>,
     /// Attribution line, e.g. "© OpenStreetMap contributors, ODbL".
     pub attribution: String,
+    /// Raw TTF/OTF bytes for map-feature labels (street and place names,
+    /// scale bar, attribution). Parsed once per render; an invalid font is
+    /// a hard error. The CLI embeds DejaVu Sans Mono as its default, the
+    /// Typst package passes the font file bundled next to it.
+    pub label_font: Vec<u8>,
 }
 
 /// GeoJSON overlays with their global default style.
@@ -57,7 +63,10 @@ pub fn render(
         style,
         overlay,
         attribution,
+        label_font,
     } = spec;
+    let font = FontArc::try_from_vec(label_font.clone())
+        .map_err(|e| anyhow!("invalid label font: {e}"))?;
 
     // Uniform world -> screen mapping; `world` matches the viewport's aspect
     // ratio by construction, so both axes use the same scale.
@@ -92,7 +101,7 @@ pub fn render(
     // Basemap.
     let (zoom, any_tiles) = match basemap {
         Some(bm) => {
-            let res = basemap::render(bm, &spec.style, *world, zoom_override, &world_to_screen)?;
+            let res = basemap::render(bm, &spec.style, *world, zoom_override, &world_to_screen, &font)?;
             body.push_str(&res.svg);
             (res.zoom, res.any_tiles)
         }
@@ -148,6 +157,7 @@ pub fn render(
         *world,
         attribution,
         any_tiles,
+        &font,
     );
     body.push_str(&furniture);
 
@@ -182,6 +192,7 @@ fn furniture_svg(
     world: WorldRect,
     attribution: &str,
     any_tiles: bool,
+    font: &FontArc,
 ) -> String {
     let mut out = String::new();
     let pad = 10.0;
@@ -228,7 +239,7 @@ fn furniture_svg(
                 by = y + 2.5
             );
         }
-        if let Some(glyphs) = GlyphPaths::new(text_size) {
+        if let Some(glyphs) = GlyphPaths::new(text_size, font) {
             if let Some(label_svg) = glyphs.render(
                 &label,
                 x0 + len / 2.0,
@@ -245,7 +256,7 @@ fn furniture_svg(
 
     // Attribution, bottom right.
     if any_tiles && !attribution.is_empty() {
-        if let Some(glyphs) = GlyphPaths::new(text_size) {
+        if let Some(glyphs) = GlyphPaths::new(text_size, font) {
             if let Some(attr_svg) = glyphs.render(
                 attribution,
                 width_pt - pad,
@@ -291,6 +302,7 @@ mod tests {
             style: Style::default_theme().unwrap(),
             overlay,
             attribution: "© OpenStreetMap contributors, ODbL".into(),
+            label_font: include_bytes!("../fonts/DejaVuSansMono.ttf").to_vec(),
         }
     }
 

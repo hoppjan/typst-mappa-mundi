@@ -117,6 +117,7 @@ pub fn render(
     viewport: WorldRect,
     zoom_override: Option<u8>,
     to_screen: &dyn Fn((f64, f64)) -> (f64, f64),
+    font: &ab_glyph::FontArc,
 ) -> Result<BasemapRender> {
     // Zoom selection: highest zoom <= min(maxzoom, 15) that covers the
     // viewport with <= 128 tiles (at least min_zoom). The budget is generous:
@@ -151,11 +152,10 @@ pub fn render(
     // paints over its neighbors (water gains fringes, land hides rivers).
     let mut defs = String::new();
     let mut body = String::new();
-    // Label dedupe across tiles (the same feature may appear in two) and the
+    // Label candidates from all tiles; drawn after the tile loop, deduped
+    // across tiles (the same feature may appear in two) and bounded by the
     // global roads/places caps.
-    let mut seen_labels: std::collections::HashSet<String> = std::collections::HashSet::new();
-    let mut roads_seen = 0usize;
-    let mut places_seen = 0usize;
+    let mut label_candidates: Vec<Label> = Vec::new();
 
     for ty in ty0..=ty1 {
         for tx in tx0..=tx1 {
@@ -167,16 +167,31 @@ pub fn render(
             // Tile-local draw lists, sorted within the tile.
             let mut fills: Vec<(String, u8)> = Vec::new();
             let mut lines: Vec<LineDraw> = Vec::new();
-            let mut labels: Vec<Label> = Vec::new();
 
             for layer in &layers {
                 for feature in &layer.features {
                     let props =
                         |key: &str| feature.props.iter().find(|(k, _)| k == key).map(|(_, v)| v);
-                    let class = props("class")
-                        .or_else(|| props("kind"))
-                        .and_then(MvtValue::as_str)
-                        .unwrap_or("");
+                    // Protomaps roads carry `kind` ("major_road") plus
+                    // `kind_detail` ("tertiary") — the detail is what our
+                    // road classes map onto. OpenMapTiles-style extracts
+                    // have a direct `class`. Prefer whichever maps to a
+                    // known road key.
+                    let kind = props("kind").and_then(MvtValue::as_str).unwrap_or("");
+                    let detail = props("kind_detail").and_then(MvtValue::as_str).unwrap_or("");
+                    let class_prop = props("class").and_then(MvtValue::as_str).unwrap_or("");
+                    let known = |s: &str| !s.is_empty() && crate::style::road_key(s) != "other";
+                    let class = if known(detail) {
+                        detail
+                    } else if known(kind) {
+                        kind
+                    } else if !detail.is_empty() {
+                        detail
+                    } else if !kind.is_empty() {
+                        kind
+                    } else {
+                        class_prop
+                    };
                     // World coordinates of the geometry.
                     let paths: Vec<Vec<(f64, f64)>> = match &feature.geom {
                         MvtGeom::Point(_) => vec![],
@@ -201,7 +216,8 @@ pub fn render(
                             if !name.is_empty()
                                 && matches!(layer.name.as_str(), "places" | "place")
                             {
-                                let kind = props("kind")
+                                let kind = props("kind_detail")
+                                    .or_else(|| props("kind"))
                                     .or_else(|| props("class"))
                                     .and_then(MvtValue::as_str)
                                     .unwrap_or("");
@@ -213,7 +229,7 @@ pub fn render(
                                         let w = (tx as f64 + px / layer.extent) / scale;
                                         let h = (ty as f64 + py / layer.extent) / scale;
                                         let (sx, sy) = to_screen((w, h));
-                                        labels.push(Label {
+                                        label_candidates.push(Label {
                                             text: name.to_string(),
                                             sx,
                                             sy,
@@ -280,13 +296,14 @@ pub fn render(
                                 ),
                                 width: road.width,
                             });
-                            // Name labels for larger roads.
+                            // Name labels for any named road; the priority
+                            // orders them and the caps bound the clutter.
                             let name = props("name").and_then(MvtValue::as_str).unwrap_or("");
-                            if !name.is_empty() && road.label_priority >= 2 {
+                            if !name.is_empty() && road.label_priority > 0 {
                                 if let Some(((sx, sy), angle)) =
                                     longest_segment_anchor(&paths, to_screen)
                                 {
-                                    labels.push(Label {
+                                    label_candidates.push(Label {
                                         text: name.to_string(),
                                         sx,
                                         sy,
@@ -303,7 +320,7 @@ pub fn render(
                                 if let Some(((sx, sy), angle)) =
                                     longest_segment_anchor(&paths, to_screen)
                                 {
-                                    labels.push(Label {
+                                    label_candidates.push(Label {
                                         text: name.to_string(),
                                         sx,
                                         sy,
@@ -331,29 +348,6 @@ pub fn render(
                 tile_svg.push_str(&l.svg);
                 tile_svg.push('\n');
             }
-            labels.sort_by(|a, b| (b.priority, a.text.clone()).cmp(&(a.priority, b.text.clone())));
-            for label in &labels {
-                // Global dedupe: the same feature clipped into two tiles
-                // must not be labeled twice.
-                if !seen_labels.insert(label.text.clone()) {
-                    continue;
-                }
-                match label.kind {
-                    LabelKind::Road => {
-                        if roads_seen >= style.labels.max_roads {
-                            continue;
-                        }
-                        roads_seen += 1;
-                    }
-                    LabelKind::Place => {
-                        if places_seen >= style.labels.max_places {
-                            continue;
-                        }
-                        places_seen += 1;
-                    }
-                }
-                tile_svg.push_str(&label.render(&style.labels));
-            }
 
             defs.push_str(&format!(
                 "<clipPath id=\"tile{}x{}\"><rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\"/></clipPath>",
@@ -374,8 +368,37 @@ pub fn render(
         }
     }
 
-    // Labels: caps on roads/places handled during emission above via the
-    // style counters (see labels.max-roads / max-places).
+    // Labels: deduped across tiles, bounded by the roads/places caps, and
+    // drawn unclipped ABOVE all tiles — a label anchored in tile A must not
+    // be cut at A's edge (the dedupe would stop tile B from completing it)
+    // nor overdrawn by later tiles' fills.
+    label_candidates.sort_by(|a, b| {
+        (b.priority, b.text.clone()).cmp(&(a.priority, a.text.clone()))
+    });
+    let mut seen_labels: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut roads_seen = 0usize;
+    let mut places_seen = 0usize;
+    for label in &label_candidates {
+        if !seen_labels.insert(label.text.clone()) {
+            continue;
+        }
+        match label.kind {
+            LabelKind::Road => {
+                if roads_seen >= style.labels.max_roads {
+                    continue;
+                }
+                roads_seen += 1;
+            }
+            LabelKind::Place => {
+                if places_seen >= style.labels.max_places {
+                    continue;
+                }
+                places_seen += 1;
+            }
+        }
+        body.push_str(&label.render(&style.labels, font));
+    }
+
     let mut svg = String::new();
     svg.push_str(&format!("<defs>{defs}</defs>\n"));
     svg.push_str(&body);
@@ -410,7 +433,7 @@ struct Label {
 }
 
 impl Label {
-    fn render(&self, labels: &crate::style::LabelStyle) -> String {
+    fn render(&self, labels: &crate::style::LabelStyle, font: &ab_glyph::FontArc) -> String {
         use crate::glyphpath::{Anchor, GlyphPaths};
         // Rotate upright (readable left to right).
         let mut angle = self.angle;
@@ -423,7 +446,7 @@ impl Label {
             LabelKind::Place => (labels.place_size, &labels.place_color, -6.0),
             LabelKind::Road => (labels.road_size, &labels.road_color, 0.0),
         };
-        let Some(glyphs) = GlyphPaths::new(size) else {
+        let Some(glyphs) = GlyphPaths::new(size, font) else {
             return String::new();
         };
         glyphs
@@ -541,6 +564,12 @@ fn longest_segment_anchor(
 mod tests {
     use super::*;
 
+    fn test_font() -> ab_glyph::FontArc {
+        ab_glyph::FontArc::try_from_slice(include_bytes!("../fonts/DejaVuSansMono.ttf"))
+            .expect("bundled font parses")
+    }
+
+
     fn fixture() -> std::path::PathBuf {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/test-luebeck.pmtiles")
     }
@@ -566,7 +595,7 @@ mod tests {
         let bm = Basemap::open(&fixture()).expect("fixture readable");
         let style = Style::default_theme().unwrap();
         let rect = luebeck_rect();
-        let res = render(&bm, &style, rect, None, &|p| (p.0 * 1000.0, p.1 * 1000.0)).unwrap();
+        let res = render(&bm, &style, rect, None, &|p| (p.0 * 1000.0, p.1 * 1000.0), &test_font()).unwrap();
         assert!(res.any_tiles, "fixture must provide tiles");
         assert!(res.svg.contains(&style.landcover_fill), "landcover");
         assert!(res.svg.contains(&style.water_fill), "water");
@@ -580,7 +609,7 @@ mod tests {
         )
         .unwrap();
         let rect = luebeck_rect();
-        let res = render(&bm, &style, rect, None, &|p| (p.0 * 1000.0, p.1 * 1000.0)).unwrap();
+        let res = render(&bm, &style, rect, None, &|p| (p.0 * 1000.0, p.1 * 1000.0), &test_font()).unwrap();
         assert!(res.any_tiles);
         assert!(res.svg.contains("#001122"), "custom water fill");
         assert!(!res.svg.contains("#dcdcdc"), "default water fill gone");
@@ -594,7 +623,7 @@ mod tests {
         let rect = WorldRect::from_points(
             [crate::mercator::project(-150.0, -20.0), crate::mercator::project(-149.0, -19.0)],
         );
-        let res = render(&bm, &style, rect, None, &|p| (p.0 * 1000.0, p.1 * 1000.0)).unwrap();
+        let res = render(&bm, &style, rect, None, &|p| (p.0 * 1000.0, p.1 * 1000.0), &test_font()).unwrap();
         assert!(!res.any_tiles);
         // Only the <defs> (empty) remains — no tile groups, no fills.
         assert!(res.svg.contains("<defs></defs>"));

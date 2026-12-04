@@ -13,3 +13,4 @@ gallery: plugin
     typst compile --root . gallery/luebeck-geojson.typ gallery/luebeck-geojson.png --format png --ppi 432
     typst compile --root . gallery/luebeck-overlay-typst.typ gallery/luebeck-overlay-typst.png --format png --ppi 432
     typst compile --root . gallery/luebeck-wasm.typ gallery/luebeck-wasm.png --format png --ppi 432
+    typst compile --root . gallery/luebeck-labels.typ gallery/luebeck-labels.png --format png --ppi 432

@@ -560,7 +560,7 @@
 /// Requires `width` to be an absolute length (or falls back to a 10 cm
 /// reference for stroke proportions when it is relative); `height: auto`
 /// lets the renderer derive the height from the viewport's own aspect.
-#let _render-wasm(source, center, zoom, bbox, width, height, pixel-density, style-toml, attribution) = {
+#let _render-wasm(source, center, zoom, bbox, width, height, pixel-density, style-toml, attribution, label-font) = {
   let h-pt = if height == auto { none } else { height / 1pt }
   let (w-pt, h-pt) = if type(width) == type(1pt) {
     (width / 1pt, h-pt)
@@ -584,10 +584,17 @@
     style_toml: if style-toml == none { none } else { str(style-toml) },
     attribution: attribution,
   )
+  // The label font ships as a TTF next to this file and is passed to the
+  // plugin per render — the WASM itself carries no font, so any TTF works.
+  let font = if label-font == none {
+    read("DejaVuSansMono.ttf", encoding: none)
+  } else {
+    label-font
+  }
   // The plugin path resolves against the package, so the .wasm ships with
   // it (typst/mappa.wasm).
   let p = plugin("mappa.wasm")
-  p.render(source, bytes(json.encode(cfg)))
+  p.render(source, font, bytes(json.encode(cfg)))
 }
 
 /// Embed a map rendered by the `mappa-mundi` CLI **or rendered at compile
@@ -615,8 +622,8 @@
 /// `source` mode re-renders on every compile (deterministic and offline);
 /// the extract should be a reasonably small cut (a city, a district). The
 /// overlays are always drawn as vector curves by this package in that mode.
-/// `style-toml` (raw bytes of a theme file, or a string) and `attribution`
-/// control the basemap rendering.
+/// `style-toml` (raw bytes of a theme file, or a string), `attribution` and
+/// `label-font` control the basemap rendering.
 ///
 /// Parameters:
 ///
@@ -654,6 +661,12 @@
 ///   visible).
 /// - `geojson-point-color`, `geojson-point-size`: default fill color and size
 ///   of GeoJSON point markers.
+/// - `label-font`: raw bytes of a TTF/OTF file for the basemap's feature
+///   labels (street and place names, scale bar, attribution) in `source`
+///   mode — `read("myfont.ttf", encoding: none)`. Defaults to the DejaVu
+///   Sans Mono TTF bundled with this package (the WASM plugin itself
+///   carries no font). Ignored with `file`, whose labels are already baked
+///   into the SVG.
 ///
 /// To add a caption (e.g. the OSM attribution), wrap the map in a `figure`
 /// yourself — the `mappa-mundi render --snippet` output does exactly this:
@@ -687,6 +700,7 @@
   geojson-point-size: 12pt,
   style-toml: none,
   attribution: "© OpenStreetMap contributors, ODbL",
+  label-font: none,
 ) = {
   assert(
     file != none or source != none,
@@ -697,7 +711,7 @@
     message: "map: `file` and `source` are mutually exclusive",
   )
   let data = if source != none {
-    _render-wasm(source, center, zoom, bbox, width, height, pixel-density, style-toml, attribution)
+    _render-wasm(source, center, zoom, bbox, width, height, pixel-density, style-toml, attribution, label-font)
   } else {
     file
   }

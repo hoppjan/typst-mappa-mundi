@@ -95,6 +95,7 @@ Polygon interior rings cut holes (even-odd fill).
 | `file` | `none` | A pre-rendered SVG instead: bytes read from your document (`read("map.svg", encoding: none)`). |
 | `style-toml` | `none` | Theme TOML (bytes or string) for `source` mode. |
 | `attribution` | `© OpenStreetMap contributors, ODbL` | Map attribution line for `source` mode. |
+| `label-font` | bundled DejaVu Sans Mono | TTF/OTF bytes for the basemap's feature labels (street and place names, scale bar, attribution) in `source` mode: `read("myfont.ttf", encoding: none)`. The WASM plugin carries no font. Ignored with `file` (labels are baked into the SVG). |
 | `width` | `100%` | Display width (an absolute length is required for `geojson`). |
 | `height` | `auto` | Display height; derived from the map's aspect ratio when `auto`. |
 | `fit` | `"contain"` | How the map fills the box: `"contain"`, `"cover"`, or `"stretch"`. |
@@ -164,9 +165,9 @@ More examples live in the
 The overlay example shows bus line 1 (Stadtwerke Lübeck Mobil, from
 OpenStreetMap) and the three historic parts of Lübeck's old town island.
 
-| [Compile-time WASM render](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/gallery/luebeck-wasm.typ) | [Simple example](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/gallery/luebeck.typ) | [Typst-drawn overlay](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/gallery/luebeck-overlay-typst.typ) | [Baked GeoJSON overlay](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/gallery/luebeck-geojson.typ) |
-|---|---|---|---|
-| ![Lübeck rendered by the WASM plugin](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/luebeck-wasm.png) | ![Lübeck basemap](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/luebeck.png) | ![Lübeck with Typst-drawn overlay](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/luebeck-overlay-typst.png) | ![Lübeck with baked overlay](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/luebeck-geojson.png) |
+| [Compile-time WASM render](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/gallery/luebeck-wasm.typ) | [Street labels](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/gallery/luebeck-labels.typ) | [Simple example](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/gallery/luebeck.typ) | [Typst-drawn overlay](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/gallery/luebeck-overlay-typst.typ) | [Baked GeoJSON overlay](https://github.com/hoppjan/typst-mappa-mundi/blob/v0.1.0/gallery/luebeck-geojson.typ) |
+|---|---|---|---|---|
+| ![Lübeck rendered by the WASM plugin](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/luebeck-wasm.png) | ![Lübeck with street labels](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/luebeck-labels.png) | ![Lübeck basemap](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/luebeck.png) | ![Lübeck with Typst-drawn overlay](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/luebeck-overlay-typst.png) | ![Lübeck with baked overlay](https://github.com/hoppjan/typst-mappa-mundi/raw/v0.1.0/gallery/luebeck-geojson.png) |
 
 ## The CLI
 
@@ -194,6 +195,7 @@ mappa-mundi render \
 | `--dpi` | `192` | Pixels per inch used to convert `--size` to points. |
 | `--geojson` | — | GeoJSON overlay file (RFC 7946); repeatable. |
 | `--style` | built-in theme | Theme TOML replacing any subset of the built-in theme. |
+| `--label-font` | bundled DejaVu Sans Mono | TTF/OTF file for map-feature labels (street and place names, scale bar, attribution). |
 | `--overlay-typst` | off | Don't bake overlays into the SVG; the Typst package draws them as vector curves after embedding. |
 | `--attribution` | `© OpenStreetMap contributors, ODbL` | Map attribution shown on the map. |
 | `-o, --out` | `map.svg` | Output SVG path. |
@@ -212,5 +214,5 @@ The map engine's **PMTiles reader and MVT decoder** were originally implemented 
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE). The bundled `mappa.wasm` embeds the DejaVu Sans Mono font for map labels, distributed under the Apache-2.0 license (see [`LICENSE-DejaVu`](LICENSE-DejaVu)).
+MIT — see [`LICENSE`](LICENSE). The label font (DejaVu Sans Mono by default, replaceable via `label-font`) ships as a TTF file in the package and is distributed under the Apache-2.0 license (see [`LICENSE-DejaVu`](LICENSE-DejaVu)).
 Map data rendered from OpenStreetMap is `© OpenStreetMap contributors, Open Database Licence (ODbL)`.
