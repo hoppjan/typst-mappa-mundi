@@ -461,7 +461,9 @@ mod tests {
 
         let path = s.road("footway");
         assert_eq!(path.stroke, "#f2c4bb");
-        assert_eq!(path.dash.as_deref(), Some("2.4 2.4"));
+        // Solid: dashes read as broken paths at print scale (and short
+        // foot bridges render half-invisible in the gaps).
+        assert_eq!(path.dash.as_deref(), None);
         assert_eq!(path.label_priority, 1);
 
         let rail = s.road("tram");

@@ -280,6 +280,7 @@ pub fn render(
                                     None,
                                 ),
                                 width: style.water_line_width,
+                                order: 0,
                             });
                         }
                         "water" => {
@@ -318,6 +319,7 @@ pub fn render(
                                             None,
                                         ),
                                         width,
+                                        order: 0,
                                     });
                                 }
                                 mvt::MvtGeom::Point(_) => {}
@@ -340,6 +342,7 @@ pub fn render(
                                     road.dash.as_deref(),
                                 ),
                                 width: road.width,
+                                order: 1,
                             });
                             // Name labels for any named road — but only
                             // from the configured zoom on: at the levels
@@ -388,7 +391,7 @@ pub fn render(
 
             // Emit this tile as a clipped group.
             fills.sort_by_key(|(_, order)| *order);
-            lines.sort_by_key(|l| (l.width * 1000.0) as u32);
+            lines.sort_by_key(|l| (l.order, (l.width * 1000.0) as u32));
             let mut tile_svg = String::new();
             for (path, _) in &fills {
                 tile_svg.push_str(path);
@@ -478,6 +481,9 @@ pub fn render(
 struct LineDraw {
     svg: String,
     width: f64,
+    /// Draw order within the tile's lines: waterways first (bridges must
+    /// cross over them), roads after, each group narrow-over-wide.
+    order: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
