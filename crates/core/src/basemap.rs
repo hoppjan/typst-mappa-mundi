@@ -288,7 +288,40 @@ pub fn render(
                             // cut through built-up areas — safe since the
                             // per-tile clip removes the buffer overflow
                             // that used to flood the land.
-                            fills.push((poly_svg(&paths, to_screen, &style.water_fill), 1));
+                            //
+                            // The water layer mixes polygons (lakes, wide
+                            // rivers) with LineStrings (narrow rivers and
+                            // streams): filling a LineString produces a
+                            // giant wedge covering half the map, so lines
+                            // are stroked as waterways instead, sized by
+                            // kind (river > canal > stream).
+                            match &feature.geom {
+                                mvt::MvtGeom::Polygon(_) => {
+                                    fills.push((poly_svg(&paths, to_screen, &style.water_fill), 1));
+                                }
+                                mvt::MvtGeom::Line(_) => {
+                                    let width = match props("kind")
+                                        .and_then(MvtValue::as_str)
+                                        .unwrap_or("")
+                                    {
+                                        "river" => 1.4,
+                                        "canal" => 1.0,
+                                        "stream" => 0.5,
+                                        _ => 0.8,
+                                    };
+                                    lines.push(LineDraw {
+                                        svg: line_svg(
+                                            &paths,
+                                            to_screen,
+                                            &style.water_fill,
+                                            width,
+                                            None,
+                                        ),
+                                        width,
+                                    });
+                                }
+                                mvt::MvtGeom::Point(_) => {}
+                            }
                         }
                         "buildings" | "building" => {
                             fills.push((
